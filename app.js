@@ -6,6 +6,7 @@
      ============================================================ */
 
   const CATEGORY_ORDER = ['movies', 'series', 'anime', 'books'];
+  const STATUS_ORDER = ['watched', 'current', 'planned'];
 
   const CATEGORIES = {
     movies: {
@@ -18,6 +19,8 @@
       emptyPlanned: 'Пока нет фильмов в планах',
       emptyWatchedText: 'Здесь появятся фильмы, которые вы уже посмотрели. Поставьте оценку и сохраните впечатления.',
       emptyPlannedText: 'Добавьте фильмы, которые хотите посмотреть, — они будут ждать вас здесь.',
+      emptyCurrent: 'Пока нет фильмов в работе',
+      emptyCurrentText: 'Здесь будут фильмы, которые вы смотрите прямо сейчас. Отметите просмотренными — они перейдут в «Посмотрел».',
       genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Боевик', 'Мелодрама', 'Детектив', 'Ужасы', 'Приключения', 'Анимация', 'Криминал', 'Биография']
     },
     series: {
@@ -30,6 +33,8 @@
       emptyPlanned: 'Пока нет сериалов в планах',
       emptyWatchedText: 'Здесь появятся сериалы, которые вы уже посмотрели. Можно оценить их и написать пару слов.',
       emptyPlannedText: 'Добавьте сериалы, которые хотите посмотреть, — они будут ждать вас здесь.',
+      emptyCurrent: 'Пока нет сериалов в работе',
+      emptyCurrentText: 'Здесь будут сериалы, которые вы смотрите прямо сейчас. Отметите просмотренными — они перейдут в «Посмотрел».',
       genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Детектив', 'Криминал', 'Мелодрама', 'Документальный', 'Фэнтези', 'Исторический']
     },
     anime: {
@@ -42,6 +47,8 @@
       emptyPlanned: 'Пока нет аниме в планах',
       emptyWatchedText: 'Здесь появятся аниме, которые вы уже посмотрели. Оценка и рецензия помогут вспомнить впечатления.',
       emptyPlannedText: 'Добавьте аниме, которые хотите посмотреть, — они будут ждать вас здесь.',
+      emptyCurrent: 'Пока нет аниме в работе',
+      emptyCurrentText: 'Здесь будет аниме, которое вы смотрите прямо сейчас. Отметите просмотренными — оно перейдёт в «Посмотрел».',
       genres: ['Сёнэн', 'Сёдзё', 'Исэкай', 'Романтика', 'Фэнтези', 'Комедия', 'Драма', 'Триллер', 'Слайс-оф-лайф', 'Меха', 'Спорт', 'Приключения']
     },
     books: {
@@ -54,6 +61,8 @@
       emptyPlanned: 'Пока нет книг в планах',
       emptyWatchedText: 'Здесь появятся книги, которые вы уже прочитали. Можно сохранить оценку, автора и впечатления.',
       emptyPlannedText: 'Добавьте книги, которые хотите прочитать, — они будут ждать вас здесь.',
+      emptyCurrent: 'Пока нет книг в работе',
+      emptyCurrentText: 'Здесь будут книги, которые вы читаете прямо сейчас. Отметите прочитанными — они перейдут в «Прочитал».',
       genres: ['Роман', 'Фантастика', 'Фэнтези', 'Детектив', 'Нон-фикшн', 'Психология', 'История', 'Поэзия', 'Классика', 'Биография', 'Триллер', 'Саморазвитие']
     }
   };
@@ -71,6 +80,18 @@
   const PREFS_KEY = 'polka.prefs.v1';
   const SORT_MIGRATED_KEY = 'polka.sort-migrated.v1';
   const CURRENT_YEAR = new Date().getFullYear();
+
+  function statusLabel(status, categoryKey = null) {
+    if (status === 'watched') return 'Посмотрел';
+    if (status === 'current') return categoryKey === 'books' ? 'Сейчас читаю' : 'Сейчас смотрю';
+    return 'Хочу посмотреть';
+  }
+
+  function statusShortLabel(status, categoryKey = null) {
+    if (status === 'watched') return 'Посмотрел';
+    if (status === 'current') return categoryKey === 'books' ? 'Читаю' : 'Сейчас';
+    return 'В планах';
+  }
 
   /* ============================================================
      Утилиты
@@ -196,19 +217,19 @@
     const category = CATEGORY_ORDER.includes(raw.category) ? raw.category : null;
     if (!category) return null;
 
-    const status = raw.status === 'planned' ? 'planned' : 'watched';
+    const status = STATUS_ORDER.includes(raw.status) ? raw.status : 'watched';
     const genres = normalizeGenres(raw.genres ?? raw.genre);
 
     let rating = Number(raw.rating);
     rating = Number.isFinite(rating) && rating >= 1 && rating <= 10 ? Math.round(rating) : null;
-    if (status === 'planned') rating = null;
+    if (status !== 'watched') rating = null;
 
     let month = Number(raw.month);
     month = Number.isInteger(month) && month >= 1 && month <= 12 ? month : null;
     let year = Number(raw.year);
     year = Number.isInteger(year) && year >= 1900 && year <= CURRENT_YEAR ? year : null;
     if (!year) month = null;
-    if (status === 'planned') {
+    if (status !== 'watched') {
       month = null;
       year = null;
     }
@@ -237,7 +258,7 @@
      ============================================================ */
 
   let items = [];
-  let prefs = { theme: 'system', view: 'grid', sort: 'watched' };
+  let prefs = { theme: 'system', view: 'grid', sort: 'watched', sortList: 'newest' };
 
   const state = {
     view: 'overview',
@@ -266,7 +287,7 @@
   }
 
   function loadPrefs() {
-    const defaults = { theme: 'system', view: 'grid', sort: 'watched' };
+    const defaults = { theme: 'system', view: 'grid', sort: 'watched', sortList: 'newest' };
     try {
       const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
       let sort = ['newest', 'rating', 'watched', 'title'].includes(raw.sort) ? raw.sort : defaults.sort;
@@ -278,10 +299,14 @@
         try { localStorage.setItem(SORT_MIGRATED_KEY, '1'); } catch (e) { /* noop */ }
       }
 
+      let sortList = ['newest', 'title'].includes(raw.sortList) ? raw.sortList : defaults.sortList;
+      if (!raw.sortList && ['newest', 'title'].includes(raw.sort)) sortList = raw.sort;
+
       return {
         theme: ['system', 'light', 'dark'].includes(raw.theme) ? raw.theme : defaults.theme,
         view: ['grid', 'list'].includes(raw.view) ? raw.view : defaults.view,
-        sort
+        sort,
+        sortList
       };
     } catch (e) {
       return defaults;
@@ -407,10 +432,6 @@
     return state.status === 'watched' ? ['watched', 'rating', 'newest', 'title'] : ['newest', 'title'];
   }
 
-  function defaultSortFor(status) {
-    return status === 'watched' ? 'watched' : 'newest';
-  }
-
   function watchedKey(item) {
     return item.year ? item.year * 12 + (item.month || 1) : 0;
   }
@@ -423,14 +444,19 @@
     return new Date(a.createdAt) - new Date(b.createdAt) || a.title.localeCompare(b.title, 'ru');
   }
 
+  function activeSort() {
+    return state.status === 'watched' ? prefs.sort : prefs.sortList;
+  }
+
   function sortItems(list) {
     const result = list.slice();
-    if (state.sort === 'rating') {
+    const sort = activeSort();
+    if (sort === 'rating') {
       result.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || compareNewest(a, b));
-    } else if (state.sort === 'watched') {
+    } else if (sort === 'watched') {
       /* В «Посмотрел» — хронология: сверху более ранние просмотры, снизу поздние */
       result.sort((a, b) => watchedKey(a) - watchedKey(b) || compareOldest(a, b));
-    } else if (state.sort === 'title') {
+    } else if (sort === 'title') {
       result.sort((a, b) => a.title.localeCompare(b.title, 'ru', { sensitivity: 'base', numeric: true }));
     } else {
       result.sort(compareNewest);
@@ -547,17 +573,18 @@
   function miniRow(item, options = {}) {
     const category = CATEGORIES[item.category];
     const cover = coverMarkup(item, 'mini-cover', 'mini-initial');
+    const withoutDate = options.planned || options.current;
     const metaParts = [category.singular];
-    if (options.planned) {
+    if (withoutDate) {
       if (item.genres.length) metaParts.push(item.genres[0]);
     } else if (item.year) {
       metaParts.push(formatMonthYear(item.month, item.year));
     }
-    const rating = !options.planned && item.rating != null
+    const rating = !withoutDate && item.rating != null
       ? `<span class="mini-rating">${icon('star')}${item.rating}</span>`
       : '';
-    const quickCheck = options.planned
-      ? `<button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="Отметить просмотренным" title="Отметить просмотренным">${icon('check')}</button>`
+    const quickCheck = withoutDate
+      ? `<button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="${item.category === 'books' ? 'Отметить прочитанным' : 'Отметить просмотренным'}" title="${item.category === 'books' ? 'Отметить прочитанным' : 'Отметить просмотренным'}">${icon('check')}</button>`
       : '';
     return `
       <div class="mini-row" data-action="open-item" data-id="${escapeAttr(item.id)}" role="button" tabindex="0" aria-label="Открыть «${escapeAttr(item.title)}»">
@@ -603,11 +630,13 @@
   function overviewHTML() {
     const watched = items.filter((item) => item.status === 'watched');
     const planned = items.filter((item) => item.status === 'planned');
+    const current = items.filter((item) => item.status === 'current');
     const rated = watched.filter((item) => item.rating != null);
     const avg = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : null;
-    const reviews = watched.filter((item) => item.review).length;
     const recent = watched.slice().sort((a, b) => watchedKey(b) - watchedKey(a) || compareNewest(a, b)).slice(0, 5);
+    const inProgress = current.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 5);
     const upcoming = planned.slice().sort(compareNewest).slice(0, 4);
+    const yearStats = getYearStats(watched);
     const genres = getTopGenres(watched.length ? watched : items, 5);
 
     const head = `
@@ -630,17 +659,23 @@
     const stats = `
       <div class="stats-grid">
         ${statCard('Посмотрено', String(watched.length), 'во всех разделах', 'check', 'is-blue')}
+        ${statCard('Сейчас', String(current.length), 'смотрю или читаю', 'play', 'is-green')}
         ${statCard('В планах', String(planned.length), 'ждёт своего часа', 'bookmark')}
         ${statCard('Средняя оценка', avg != null ? `${formatAvg(avg)} <small>/ 10</small>` : '—', rated.length ? `по ${rated.length} ${plural(rated.length, 'оценке', 'оценкам', 'оценкам')}` : 'пока нет оценок', 'star', 'is-amber')}
-        ${statCard('Рецензии', String(reviews), reviews ? 'сохранённые впечатления' : 'пока без текста', 'quote')}
       </div>`;
 
     const categoryTiles = CATEGORY_ORDER.map((key) => {
       const category = CATEGORIES[key];
       const watchedList = categoryItems(key, 'watched');
       const plannedList = categoryItems(key, 'planned');
+      const currentList = categoryItems(key, 'current');
       const categoryAvg = averageRating(watchedList);
-      const meta = `${watchedList.length} посмотрено · ${plannedList.length} в планах${categoryAvg != null ? `<br>Средняя оценка ${formatAvg(categoryAvg)}` : ''}`;
+      const counts = [
+        `${watchedList.length} посмотрено`,
+        currentList.length ? `${currentList.length} сейчас` : '',
+        `${plannedList.length} в планах`
+      ].filter(Boolean).join(' · ');
+      const meta = `${counts}${categoryAvg != null ? `<br>Средняя оценка ${formatAvg(categoryAvg)}` : ''}`;
       return `
         <button class="cat-tile tint-${key}" type="button" data-nav="${key}">
           <span class="cat-tile-top">
@@ -669,6 +704,40 @@
             <div class="genre-bar-track"><div class="genre-bar-fill" style="width:${Math.max(6, Math.round(genre.count / maxGenre * 100))}%"></div></div>
           </div>`).join('')
       : '<div class="panel-empty">Добавьте жанры к записям — и здесь появится статистика.</div>';
+
+    const maxYear = yearStats.length ? yearStats.reduce((max, entry) => Math.max(max, entry.count), 1) : 1;
+    const yearChart = yearStats.length
+      ? yearStats.map((entry) => {
+          const height = Math.max(8, Math.round(entry.count / maxYear * 100));
+          const hint = `${entry.year}: ${entry.count} ${plural(entry.count, 'запись', 'записи', 'записей')}${entry.avg != null ? ` · средняя оценка ${formatAvg(entry.avg)}` : ''}`;
+          return `
+            <div class="year-col" title="${escapeAttr(hint)}" aria-label="${escapeAttr(hint)}">
+              <span class="year-value">${entry.count}</span>
+              <div class="year-bar-track"><div class="year-bar-fill" style="height:${height}%"></div></div>
+              <span class="year-label">${entry.year}</span>
+            </div>`;
+        }).join('')
+      : '';
+
+    const currentSection = inProgress.length
+      ? `<section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Сейчас смотрю</h2>
+            <span class="section-sub">${current.length} ${plural(current.length, 'запись', 'записи', 'записей')}</span>
+          </div>
+          <div class="panel"><div class="mini-list">${inProgress.map((item) => miniRow(item, { current: true })).join('')}</div></div>
+        </section>`
+      : '';
+
+    const yearSection = yearStats.length
+      ? `<section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Статистика по годам</h2>
+            <span class="section-sub">${yearStats.reduce((sum, entry) => sum + entry.count, 0)} ${plural(yearStats.reduce((sum, entry) => sum + entry.count, 0), 'запись', 'записи', 'записей')} с датой</span>
+          </div>
+          <div class="panel"><div class="year-chart" role="img" aria-label="Сколько записей просмотрено по годам">${yearChart}</div></div>
+        </section>`
+      : '';
 
     const upcomingSection = upcoming.length
       ? `<section class="section">
@@ -703,7 +772,27 @@
           <div class="genre-bars">${genreBars}</div>
         </div>
       </section>
+      ${yearSection}
+      ${currentSection}
       ${upcomingSection}`;
+  }
+
+  function getYearStats(list) {
+    const map = new Map();
+    for (const item of list) {
+      if (!item.year) continue;
+      const entry = map.get(item.year) || { year: item.year, count: 0, ratings: [] };
+      entry.count += 1;
+      if (item.rating != null) entry.ratings.push(item.rating);
+      map.set(item.year, entry);
+    }
+    return Array.from(map.values())
+      .map((entry) => ({
+        year: entry.year,
+        count: entry.count,
+        avg: entry.ratings.length ? entry.ratings.reduce((sum, rating) => sum + rating, 0) / entry.ratings.length : null
+      }))
+      .sort((a, b) => a.year - b.year);
   }
 
   /* ============================================================
@@ -727,18 +816,24 @@
     const category = CATEGORIES[categoryKey];
     const watchedList = categoryItems(categoryKey, 'watched');
     const plannedList = categoryItems(categoryKey, 'planned');
+    const currentList = categoryItems(categoryKey, 'current');
     const avg = averageRating(watchedList);
     const genreOptions = getGenreOptions(categoryKey);
     if (state.genre !== 'all' && !genreOptions.some((genre) => norm(genre.name) === norm(state.genre))) {
       state.genre = 'all';
     }
-    if (!getSortOptions().includes(state.sort)) state.sort = defaultSortFor(state.status);
+    if (!getSortOptions().includes(activeSort())) {
+      if (state.status === 'watched') prefs.sort = 'watched';
+      else prefs.sortList = 'newest';
+      persistPrefs();
+    }
 
-    const subtitleParts = [`Посмотрено: ${watchedList.length}`, `В планах: ${plannedList.length}`];
+    const subtitleParts = [`Посмотрено: ${watchedList.length}`, `Сейчас: ${currentList.length}`, `В планах: ${plannedList.length}`];
     if (avg != null) subtitleParts.push(`Средняя: ${formatAvg(avg)}`);
 
+    const activeSortValue = activeSort();
     const sortOptions = getSortOptions()
-      .map((value) => `<option value="${value}"${state.sort === value ? ' selected' : ''}>${SORT_LABELS[value]}</option>`)
+      .map((value) => `<option value="${value}"${value === activeSortValue ? ' selected' : ''}>${SORT_LABELS[value]}</option>`)
       .join('');
 
     return `
@@ -759,7 +854,8 @@
       <div class="toolbar">
         <div class="segmented" role="tablist" aria-label="Статус">
           <button type="button" role="tab" aria-selected="${state.status === 'watched'}" class="${state.status === 'watched' ? 'active' : ''}" data-action="set-status" data-status="watched">Посмотрел <span class="seg-count">${watchedList.length}</span></button>
-          <button type="button" role="tab" aria-selected="${state.status === 'planned'}" class="${state.status === 'planned' ? 'active' : ''}" data-action="set-status" data-status="planned">Хочу посмотреть <span class="seg-count">${plannedList.length}</span></button>
+          <button type="button" role="tab" aria-selected="${state.status === 'current'}" class="${state.status === 'current' ? 'active' : ''}" data-action="set-status" data-status="current"><span class="seg-full">${statusLabel('current', categoryKey)}</span><span class="seg-short">${statusShortLabel('current', categoryKey)}</span> <span class="seg-count">${currentList.length}</span></button>
+          <button type="button" role="tab" aria-selected="${state.status === 'planned'}" class="${state.status === 'planned' ? 'active' : ''}" data-action="set-status" data-status="planned"><span class="seg-full">Хочу посмотреть</span><span class="seg-short">В планах</span> <span class="seg-count">${plannedList.length}</span></button>
         </div>
         <div class="toolbar-spacer"></div>
         <div class="search-field">
@@ -784,12 +880,16 @@
 
   function emptyStatusHTML(categoryKey) {
     const category = CATEGORIES[categoryKey];
-    const watched = state.status === 'watched';
+    const empty = state.status === 'watched'
+      ? { title: category.emptyWatched, text: category.emptyWatchedText }
+      : state.status === 'current'
+        ? { title: category.emptyCurrent, text: category.emptyCurrentText }
+        : { title: category.emptyPlanned, text: category.emptyPlannedText };
     return `
       <div class="empty tint-${categoryKey}">
         <div class="empty-icon">${icon(category.icon)}</div>
-        <h3>${watched ? category.emptyWatched : category.emptyPlanned}</h3>
-        <p>${watched ? category.emptyWatchedText : category.emptyPlannedText}</p>
+        <h3>${empty.title}</h3>
+        <p>${empty.text}</p>
         <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}" data-status="${state.status}">${icon('plus')}${category.addLabel}</button>
       </div>`;
   }
@@ -874,13 +974,9 @@
   }
 
   function setStatus(status) {
-    if (!['watched', 'planned'].includes(status) || status === state.status) return;
+    if (!STATUS_ORDER.includes(status) || status === state.status) return;
     state.status = status;
     state.genre = 'all';
-    if (!getSortOptions().includes(state.sort)) {
-      state.sort = defaultSortFor(status);
-      persistPrefs();
-    }
     renderApp();
     requestAnimationFrame(() => {
       const button = $(`#page [data-action="set-status"][data-status="${status}"]`);
@@ -1061,6 +1157,15 @@
       case 'cover-remove':
         removeCover();
         break;
+      case 'find-poster':
+        handleFindPoster();
+        break;
+      case 'pick-poster':
+        pickPoster(target);
+        break;
+      case 'close-poster-results':
+        closePosterResults();
+        break;
       case 'theme-choice':
         setTheme(target.dataset.themeChoice);
         break;
@@ -1097,7 +1202,8 @@
     if (event.target.id === 'sort-select') {
       const value = event.target.value;
       if (SORT_LABELS[value]) {
-        state.sort = value;
+        if (state.status === 'watched') prefs.sort = value;
+        else prefs.sortList = value;
         persistPrefs();
         renderResults();
       }
@@ -1245,10 +1351,6 @@
       </div>`;
   }
 
-  function statusLabel(status) {
-    return status === 'watched' ? 'Посмотрел' : 'Хочу посмотреть';
-  }
-
   /* ============================================================
      Просмотр записи
      ============================================================ */
@@ -1282,10 +1384,11 @@
       ? `<div class="detail-facts">${rating}${dateFact}</div>`
       : '';
     const favLabel = item.favorite ? 'В избранном' : 'В избранное';
+    const doneLabel = item.category === 'books' ? 'Прочитал' : 'Посмотрел';
     const actions = watched
       ? `<button class="btn btn-primary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>`
       : `<button class="btn btn-secondary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>
-         <button class="btn btn-primary" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}">${icon('check')}Посмотрел</button>`;
+         <button class="btn btn-primary" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}">${icon('check')}${doneLabel}</button>`;
 
     const html = `
       ${modalHead(category.singular)}
@@ -1296,7 +1399,7 @@
             <span class="cover-watermark">${icon(category.icon)}</span>
           </div>
           <div class="detail-info">
-            <div class="detail-eyebrow tint-${item.category}">${statusLabel(item.status)}</div>
+            <div class="detail-eyebrow tint-${item.category}">${statusLabel(item.status, item.category)}</div>
             <h2 class="detail-title">${escapeHtml(item.title)}</h2>
             ${author}
             ${genres}
@@ -1337,6 +1440,7 @@
     const isEdit = Boolean(existing);
     const formTitle = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
     const watched = status === 'watched';
+    const current = status === 'current';
     const titleValue = existing ? existing.title : '';
     const genresValue = existing ? existing.genres.join(', ') : '';
     const authorValue = existing ? existing.author : '';
@@ -1357,7 +1461,11 @@
     const reviewLabel = watched ? 'Рецензия' : 'Заметка';
     const reviewPlaceholder = watched
       ? 'Что запомнилось? Пара слов о впечатлениях…'
-      : 'Почему хочется посмотреть? Можно оставить заметку…';
+      : current
+        ? (category === 'books'
+          ? 'Как идёт чтение? Пара слов о впечатлениях…'
+          : 'Как идёт просмотр? Пара слов о впечатлениях…')
+        : 'Почему хочется посмотреть? Можно оставить заметку…';
     const genrePlaceholder = `Например, ${CATEGORIES[category].genres[0].toLowerCase()}, ${CATEGORIES[category].genres[1].toLowerCase()}`;
 
     return `
@@ -1382,7 +1490,8 @@
               <span class="field-label" id="form-status-label">Статус</span>
               <div class="segmented" role="group" aria-labelledby="form-status-label">
                 <button type="button" data-action="form-status" data-status="watched" class="${watched ? 'active' : ''}" aria-pressed="${watched}">Посмотрел</button>
-                <button type="button" data-action="form-status" data-status="planned" class="${!watched ? 'active' : ''}" aria-pressed="${!watched}">Хочу посмотреть</button>
+                <button type="button" data-action="form-status" data-status="current" class="${current ? 'active' : ''}" aria-pressed="${current}">${statusShortLabel('current', category)}</button>
+                <button type="button" data-action="form-status" data-status="planned" class="${!watched && !current ? 'active' : ''}" aria-pressed="${!watched && !current}">В планах</button>
               </div>
               <input type="hidden" name="status" value="${status}">
             </div>
@@ -1437,10 +1546,18 @@
               </div>
               <div class="cover-actions">
                 <button type="button" class="btn btn-secondary btn-sm" data-action="cover-pick">${icon('image')}Выбрать фото</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="find-poster">${icon('search')}По названию</button>
                 <button type="button" class="btn btn-ghost btn-sm cover-remove" data-action="cover-remove"${coverValue ? '' : ' hidden'}>Убрать</button>
               </div>
             </div>
-            <p class="field-hint">Фото с телефона или компьютера. Ссылку на картинку можно вставить в «Дополнительно».</p>
+            <div class="poster-box" id="poster-box" hidden>
+              <div class="poster-box-head">
+                <span class="poster-box-title" id="poster-box-title">Подбор по названию</span>
+                <button type="button" class="poster-box-close" data-action="close-poster-results">Скрыть</button>
+              </div>
+              <div class="poster-results" id="poster-results"></div>
+            </div>
+            <p class="field-hint">Фото с телефона, поиск по названию или ссылка в «Дополнительно». Без обложки — градиент с первой буквой.</p>
           </div>
 
           <details class="form-extra">
@@ -1448,7 +1565,7 @@
             <div class="field">
               <label for="form-cover">Ссылка на обложку</label>
               <input class="input" id="form-cover" name="cover" type="url" value="${escapeAttr(coverValue)}" placeholder="https://…" autocomplete="off">
-              <p class="field-hint">Необязательно. Без обложки будет аккуратный градиент с первой буквой.</p>
+              <p class="field-hint">Необязательно. Подойдёт прямая ссылка на изображение.</p>
             </div>
           </details>
         </form>
@@ -1464,7 +1581,7 @@
     const existing = id ? items.find((item) => item.id === id) : null;
     if (id && !existing) return;
     const categoryKey = existing ? existing.category : (CATEGORIES[category] ? category : 'movies');
-    let formStatus = existing ? existing.status : (status === 'planned' ? 'planned' : 'watched');
+    let formStatus = existing ? existing.status : (STATUS_ORDER.includes(status) ? status : 'watched');
     if (forceWatched) formStatus = 'watched';
 
     let month = existing ? existing.month : (formStatus === 'watched' ? new Date().getMonth() + 1 : null);
@@ -1489,7 +1606,8 @@
 
   function setFormStatus(status) {
     const form = $('#item-form');
-    if (!form || !['watched', 'planned'].includes(status)) return;
+    if (!form || !STATUS_ORDER.includes(status)) return;
+    const category = form.querySelector('[name="category"]')?.value || 'movies';
     const hidden = form.querySelector('input[name="status"]');
     if (hidden) hidden.value = status;
     $$('.form-status button', form).forEach((button) => {
@@ -1505,7 +1623,9 @@
     if (review) {
       review.placeholder = status === 'watched'
         ? 'Что запомнилось? Пара слов о впечатлениях…'
-        : 'Почему хочется посмотреть? Можно оставить заметку…';
+        : status === 'current'
+          ? (category === 'books' ? 'Как идёт чтение? Пара слов о впечатлениях…' : 'Как идёт просмотр? Пара слов о впечатлениях…')
+          : 'Почему хочется посмотреть? Можно оставить заметку…';
     }
     if (status === 'watched') {
       const month = form.querySelector('[name="month"]');
@@ -1568,7 +1688,8 @@
     if (titleField) titleField.classList.remove('has-error');
 
     const category = form.querySelector('[name="category"]').value;
-    const status = form.querySelector('[name="status"]').value === 'planned' ? 'planned' : 'watched';
+    const rawStatus = form.querySelector('[name="status"]').value;
+    const status = STATUS_ORDER.includes(rawStatus) ? rawStatus : 'watched';
     const ratingInput = form.querySelector('input[name="rating"]:checked');
     const rating = status === 'watched' && ratingInput ? Number(ratingInput.value) : null;
 
@@ -1645,7 +1766,7 @@
     renderApp();
 
     if (saved) {
-      showToast(existing ? 'Изменения сохранены' : (status === 'planned' ? 'Добавлено в «Хочу посмотреть»' : 'Добавлено в «Посмотрел»'));
+      showToast(existing ? 'Изменения сохранены' : `Добавлено в «${statusLabel(status, category)}»`);
     }
   }
 
@@ -1764,6 +1885,159 @@
     coverInput.dispatchEvent(new Event('input', { bubbles: true }));
     syncCoverPreview();
     showToast('Обложка добавлена');
+  }
+
+  /* ============================================================
+     Обложка: подбор по названию
+     ============================================================ */
+
+  const POSTER_TIMEOUT = 9000;
+
+  async function fetchJson(url, timeout = POSTER_TIMEOUT) {
+    const options = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(timeout) }
+      : {};
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error('bad-status');
+    return response.json();
+  }
+
+  function cinemetaToResults(json) {
+    return (json.metas || [])
+      .filter((meta) => meta.poster)
+      .slice(0, 6)
+      .map((meta) => ({
+        title: meta.name,
+        year: meta.releaseInfo || null,
+        author: '',
+        genres: Array.isArray(meta.genre) ? meta.genre.slice(0, 3) : [],
+        poster: String(meta.poster).replace('/small/', '/medium/')
+      }));
+  }
+
+  async function searchPosters(title, category) {
+    const query = encodeURIComponent(title.trim().slice(0, 120));
+
+    if (category === 'books') {
+      const json = await fetchJson(`https://openlibrary.org/search.json?q=${query}&limit=6&fields=title,author_name,first_publish_year,cover_i`);
+      const results = (json.docs || [])
+        .filter((doc) => doc.cover_i)
+        .slice(0, 6)
+        .map((doc) => ({
+          title: doc.title,
+          year: doc.first_publish_year || null,
+          author: (doc.author_name && doc.author_name[0]) || '',
+          genres: [],
+          poster: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
+        }));
+      return { results, source: 'Open Library' };
+    }
+
+    if (category === 'anime') {
+      try {
+        const json = await fetchJson(`https://api.jikan.moe/v4/anime?q=${query}&limit=6`);
+        const results = (json.data || [])
+          .filter((entry) => entry.images && entry.images.jpg && entry.images.jpg.image_url)
+          .slice(0, 6)
+          .map((entry) => ({
+            title: entry.title_english || entry.title,
+            year: entry.year || (entry.aired && entry.aired.prop && entry.aired.prop.from && entry.aired.prop.from.year) || null,
+            author: '',
+            genres: (entry.genres || []).slice(0, 3).map((genre) => genre.name),
+            poster: entry.images.jpg.image_url
+          }));
+        if (results.length) return { results, source: 'MyAnimeList' };
+      } catch (e) { /* Jikan может быть недоступен — ищем через Cinemeta */ }
+      const fallback = await fetchJson(`https://v3-cinemeta.strem.io/catalog/series/top/search=${query}.json`);
+      return { results: cinemetaToResults(fallback), source: 'Cinemeta' };
+    }
+
+    const type = category === 'series' ? 'series' : 'movie';
+    const json = await fetchJson(`https://v3-cinemeta.strem.io/catalog/${type}/top/search=${query}.json`);
+    return { results: cinemetaToResults(json), source: 'Cinemeta' };
+  }
+
+  function posterBoxElements() {
+    const box = $('#poster-box');
+    const results = $('#poster-results');
+    const title = $('#poster-box-title');
+    if (!box || !results || !title || !document.contains(box)) return null;
+    return { box, results, title };
+  }
+
+  function closePosterResults() {
+    const elements = posterBoxElements();
+    if (!elements) return;
+    elements.box.hidden = true;
+    elements.results.innerHTML = '';
+    elements.title.textContent = 'Подбор по названию';
+  }
+
+  async function handleFindPoster() {
+    const form = $('#item-form');
+    if (!form) return;
+    const titleInput = form.querySelector('[name="title"]');
+    const title = String(titleInput.value || '').trim();
+    if (!title) {
+      showToast('Сначала введите название');
+      titleInput.focus();
+      return;
+    }
+    const category = form.querySelector('[name="category"]')?.value || 'movies';
+    const elements = posterBoxElements();
+    if (!elements) return;
+
+    elements.box.hidden = false;
+    elements.title.textContent = 'Подбор по названию';
+    elements.results.innerHTML = '<div class="poster-state">Ищу обложки…</div>';
+    titleInput.blur();
+
+    let search;
+    try {
+      search = await searchPosters(title, category);
+    } catch (e) {
+      if (!document.contains(elements.box)) return;
+      elements.results.innerHTML = '<div class="poster-state">Не удалось получить результаты. Проверьте соединение или добавьте фото вручную.</div>';
+      return;
+    }
+    if (!document.contains(elements.box)) return;
+
+    const results = search.results || [];
+    const sourceNote = search.source || 'Cinemeta';
+
+    if (!results.length) {
+      elements.results.innerHTML = '<div class="poster-state">Ничего не нашлось. Попробуйте уточнить название или добавьте фото вручную.</div>';
+      return;
+    }
+
+    elements.title.textContent = `Подбор по названию · ${sourceNote}`;
+    elements.results.innerHTML = results.map((result) => `
+      <button type="button" class="poster-result" data-action="pick-poster" data-poster="${escapeAttr(result.poster)}" data-author="${escapeAttr(result.author || '')}">
+        <span class="poster-thumb"><img src="${escapeAttr(result.poster)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
+        <span class="poster-main">
+          <span class="poster-name">${escapeHtml(truncate(result.title, 60))}</span>
+          <span class="poster-meta">${escapeHtml([result.year || '', result.genres[0] || ''].filter(Boolean).join(' · ') || sourceNote)}</span>
+        </span>
+      </button>`).join('');
+  }
+
+  function pickPoster(button) {
+    const coverInput = $('#form-cover');
+    if (!coverInput) return;
+    const poster = String(button.dataset.poster || '');
+    if (!poster || !validCover(poster)) {
+      showToast('Не удалось получить обложку');
+      return;
+    }
+    coverInput.value = poster;
+    coverInput.dispatchEvent(new Event('input', { bubbles: true }));
+    syncCoverPreview();
+    if (button.dataset.author) {
+      const authorInput = $('#form-author');
+      if (authorInput && !authorInput.value) authorInput.value = button.dataset.author;
+    }
+    closePosterResults();
+    showToast('Обложка найдена');
   }
 
   /* ============================================================

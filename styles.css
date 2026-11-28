@@ -422,6 +422,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .stat-icon .icon { width: 14px; height: 14px; }
 .stat-icon.is-amber { color: var(--amber); background: rgba(245, 158, 11, 0.12); }
 .stat-icon.is-blue { color: var(--accent); background: var(--accent-soft); }
+.stat-icon.is-green { color: #0f9d58; background: rgba(15, 157, 88, 0.12); }
 
 /* ---------- Обзор: секции ---------- */
 .section { margin-top: 32px; }
@@ -665,6 +666,13 @@ button:focus:not(:focus-visible) { outline: none; }
   font-variant-numeric: tabular-nums;
 }
 .segmented button.active .seg-count { color: var(--accent); background: var(--accent-soft); }
+.seg-short { display: none; }
+@media (max-width: 560px) {
+  .seg-full { display: none; }
+  .seg-short { display: inline; }
+  .segmented button { padding: 0 8px; font-size: 12px; gap: 4px; }
+  .form-status .segmented button { font-size: 11.5px; padding: 0 6px; }
+}
 
 .search-field {
   display: flex;
@@ -1132,6 +1140,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .modal-body {
   padding: 18px 22px 22px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 .modal-foot {
@@ -1384,6 +1393,111 @@ button:focus:not(:focus-visible) { outline: none; }
 .cover-preview-empty .icon { width: 20px; height: 20px; opacity: 0.75; }
 .cover-preview.has-image .cover-preview-empty { display: none; }
 .cover-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+
+/* Подбор обложки по названию */
+.poster-box {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 10px 12px 12px;
+}
+.poster-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.poster-box-title {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.poster-box-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.poster-box-close:hover { color: var(--text); background: var(--hover); }
+.poster-results { display: flex; flex-direction: column; gap: 2px; max-height: 250px; overflow-y: auto; }
+.poster-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 10px;
+  text-align: left;
+}
+.poster-result:hover { background: var(--hover); }
+.poster-result:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.poster-thumb {
+  flex: none;
+  width: 40px;
+  height: 56px;
+  border-radius: 7px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  background: var(--surface-2);
+}
+.poster-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.poster-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.poster-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poster-meta { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poster-state { padding: 8px 2px 2px; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+
+/* Статистика по годам */
+.year-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 2px 4px;
+  scrollbar-width: thin;
+}
+.year-col {
+  flex: 0 0 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.year-value {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.year-bar-track {
+  width: 26px;
+  height: 104px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.year-bar-fill {
+  width: 100%;
+  min-height: 6px;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #5aa8ff 0%, #1f6ff2 100%);
+}
+.year-label {
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Настройки ---------- */
 .settings-section { margin-bottom: 22px; }
