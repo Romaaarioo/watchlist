@@ -82,13 +82,14 @@
   const CURRENT_YEAR = new Date().getFullYear();
 
   function statusLabel(status, categoryKey = null) {
-    if (status === 'watched') return 'Посмотрел';
-    if (status === 'current') return categoryKey === 'books' ? 'Сейчас читаю' : 'Сейчас смотрю';
-    return 'Хочу посмотреть';
+    const books = categoryKey === 'books';
+    if (status === 'watched') return books ? 'Прочитал' : 'Посмотрел';
+    if (status === 'current') return books ? 'Сейчас читаю' : 'Сейчас смотрю';
+    return books ? 'Хочу прочитать' : 'Хочу посмотреть';
   }
 
   function statusShortLabel(status, categoryKey = null) {
-    if (status === 'watched') return 'Посмотрел';
+    if (status === 'watched') return categoryKey === 'books' ? 'Прочитал' : 'Посмотрел';
     if (status === 'current') return categoryKey === 'books' ? 'Читаю' : 'Сейчас';
     return 'В планах';
   }
@@ -142,10 +143,6 @@
     if (last > 1 && last < 5) return few;
     if (last === 1) return one;
     return many;
-  }
-
-  function formatAvg(value) {
-    return Number(value).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
   function formatMonthYear(month, year) {
@@ -243,6 +240,7 @@
       genres,
       rating,
       review: String(raw.review ?? '').trim().slice(0, 5000),
+      progress: status === 'current' ? String(raw.progress ?? '').trim().slice(0, 120) : '',
       month,
       year,
       author: category === 'books' ? String(raw.author ?? '').trim().slice(0, 120) : '',
@@ -316,6 +314,7 @@
   function persistItems() {
     try {
       localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+      scheduleSyncPush();
       return true;
     } catch (e) {
       showToast('Не удалось сохранить данные. Возможно, закончилось место.');
@@ -392,12 +391,6 @@
 
   function categoryItems(category, status = null) {
     return items.filter((item) => item.category === category && (!status || item.status === status));
-  }
-
-  function averageRating(list) {
-    const rated = list.filter((item) => item.rating != null);
-    if (!rated.length) return null;
-    return rated.reduce((sum, item) => sum + item.rating, 0) / rated.length;
   }
 
   function getTopGenres(list, limit = 5) {
@@ -492,16 +485,17 @@
     const parts = [];
     if (item.category === 'books' && item.author) parts.push(item.author);
     else if (item.genres.length) parts.push(item.genres[0]);
-    if (item.status === 'watched' && item.year) parts.push(formatMonthYear(item.month, item.year));
+    if (item.status === 'current' && item.progress) parts.push(item.progress);
+    else if (item.status === 'watched' && item.year) parts.push(formatMonthYear(item.month, item.year));
     if (!parts.length) parts.push(category.singular);
     return parts.join(' · ');
   }
 
   function metaShort(item) {
-    const category = CATEGORIES[item.category];
+    if (item.status === 'current' && item.progress) return item.progress;
     if (item.category === 'books' && item.author) return item.author;
     if (item.genres.length) return item.genres[0];
-    return category.singular;
+    return CATEGORIES[item.category].singular;
   }
 
   function dateLine(item) {
@@ -576,16 +570,24 @@
     const withoutDate = options.planned || options.current;
     const metaParts = [category.singular];
     if (withoutDate) {
-      if (item.genres.length) metaParts.push(item.genres[0]);
+      if (item.status === 'current' && item.progress) metaParts.push(item.progress);
+      else if (item.genres.length) metaParts.push(item.genres[0]);
     } else if (item.year) {
       metaParts.push(formatMonthYear(item.month, item.year));
     }
     const rating = !withoutDate && item.rating != null
       ? `<span class="mini-rating">${icon('star')}${item.rating}</span>`
       : '';
-    const quickCheck = withoutDate
-      ? `<button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="${item.category === 'books' ? 'Отметить прочитанным' : 'Отметить просмотренным'}" title="${item.category === 'books' ? 'Отметить прочитанным' : 'Отметить просмотренным'}">${icon('check')}</button>`
-      : '';
+    const doneLabel = item.category === 'books' ? 'Отметить прочитанным' : 'Отметить просмотренным';
+    const startLabel = statusLabel('current', item.category);
+    const quickActions = options.planned
+      ? `<span class="mini-actions">
+          <button class="mini-check" type="button" data-action="mark-current" data-id="${escapeAttr(item.id)}" aria-label="${startLabel}" title="${startLabel}">${icon('play')}</button>
+          <button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="${doneLabel}" title="${doneLabel}">${icon('check')}</button>
+        </span>`
+      : options.current
+        ? `<button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="${doneLabel}" title="${doneLabel}">${icon('check')}</button>`
+        : '';
     return `
       <div class="mini-row" data-action="open-item" data-id="${escapeAttr(item.id)}" role="button" tabindex="0" aria-label="Открыть «${escapeAttr(item.title)}»">
         <div class="mini-cover" style="${cover.style}">${cover.inner}</div>
@@ -594,7 +596,7 @@
           <div class="mini-meta">${escapeHtml(metaParts.join(' · '))}</div>
         </div>
         ${rating}
-        ${quickCheck}
+        ${quickActions}
       </div>`;
   }
 
@@ -631,12 +633,10 @@
     const watched = items.filter((item) => item.status === 'watched');
     const planned = items.filter((item) => item.status === 'planned');
     const current = items.filter((item) => item.status === 'current');
-    const rated = watched.filter((item) => item.rating != null);
-    const avg = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : null;
+    const favorites = items.filter((item) => item.favorite);
     const recent = watched.slice().sort((a, b) => watchedKey(b) - watchedKey(a) || compareNewest(a, b)).slice(0, 5);
     const inProgress = current.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 5);
     const upcoming = planned.slice().sort(compareNewest).slice(0, 4);
-    const yearStats = getYearStats(watched);
     const genres = getTopGenres(watched.length ? watched : items, 5);
 
     const head = `
@@ -661,7 +661,7 @@
         ${statCard('Посмотрено', String(watched.length), 'во всех разделах', 'check', 'is-blue')}
         ${statCard('Сейчас', String(current.length), 'смотрю или читаю', 'play', 'is-green')}
         ${statCard('В планах', String(planned.length), 'ждёт своего часа', 'bookmark')}
-        ${statCard('Средняя оценка', avg != null ? `${formatAvg(avg)} <small>/ 10</small>` : '—', rated.length ? `по ${rated.length} ${plural(rated.length, 'оценке', 'оценкам', 'оценкам')}` : 'пока нет оценок', 'star', 'is-amber')}
+        ${statCard('Избранное', String(favorites.length), favorites.length ? 'отмечено сердечком' : 'пока пусто', 'heart', 'is-pink')}
       </div>`;
 
     const categoryTiles = CATEGORY_ORDER.map((key) => {
@@ -669,13 +669,12 @@
       const watchedList = categoryItems(key, 'watched');
       const plannedList = categoryItems(key, 'planned');
       const currentList = categoryItems(key, 'current');
-      const categoryAvg = averageRating(watchedList);
       const counts = [
         `${watchedList.length} посмотрено`,
         currentList.length ? `${currentList.length} сейчас` : '',
         `${plannedList.length} в планах`
       ].filter(Boolean).join(' · ');
-      const meta = `${counts}${categoryAvg != null ? `<br>Средняя оценка ${formatAvg(categoryAvg)}` : ''}`;
+      const meta = counts;
       return `
         <button class="cat-tile tint-${key}" type="button" data-nav="${key}">
           <span class="cat-tile-top">
@@ -693,31 +692,7 @@
       ? recent.map((item) => miniRow(item)).join('')
       : '<div class="panel-empty">Здесь появятся записи, которые вы отметите просмотренными.</div>';
 
-    const maxGenre = genres.length ? genres[0].count : 1;
-    const genreBars = genres.length
-      ? genres.map((genre) => `
-          <div class="genre-bar">
-            <div class="genre-bar-head">
-              <span class="genre-bar-name">${escapeHtml(genre.name)}</span>
-              <span class="genre-bar-count">${genre.count} ${plural(genre.count, 'запись', 'записи', 'записей')}</span>
-            </div>
-            <div class="genre-bar-track"><div class="genre-bar-fill" style="width:${Math.max(6, Math.round(genre.count / maxGenre * 100))}%"></div></div>
-          </div>`).join('')
-      : '<div class="panel-empty">Добавьте жанры к записям — и здесь появится статистика.</div>';
-
-    const maxYear = yearStats.length ? yearStats.reduce((max, entry) => Math.max(max, entry.count), 1) : 1;
-    const yearChart = yearStats.length
-      ? yearStats.map((entry) => {
-          const height = Math.max(8, Math.round(entry.count / maxYear * 100));
-          const hint = `${entry.year}: ${entry.count} ${plural(entry.count, 'запись', 'записи', 'записей')}${entry.avg != null ? ` · средняя оценка ${formatAvg(entry.avg)}` : ''}`;
-          return `
-            <div class="year-col" title="${escapeAttr(hint)}" aria-label="${escapeAttr(hint)}">
-              <span class="year-value">${entry.count}</span>
-              <div class="year-bar-track"><div class="year-bar-fill" style="height:${height}%"></div></div>
-              <span class="year-label">${entry.year}</span>
-            </div>`;
-        }).join('')
-      : '';
+    const genreBars = genreBarsHTML(genres);
 
     const currentSection = inProgress.length
       ? `<section class="section">
@@ -729,20 +704,10 @@
         </section>`
       : '';
 
-    const yearSection = yearStats.length
-      ? `<section class="section">
-          <div class="section-head">
-            <h2 class="section-title">Статистика по годам</h2>
-            <span class="section-sub">${yearStats.reduce((sum, entry) => sum + entry.count, 0)} ${plural(yearStats.reduce((sum, entry) => sum + entry.count, 0), 'запись', 'записи', 'записей')} с датой</span>
-          </div>
-          <div class="panel"><div class="year-chart" role="img" aria-label="Сколько записей просмотрено по годам">${yearChart}</div></div>
-        </section>`
-      : '';
-
     const upcomingSection = upcoming.length
       ? `<section class="section">
           <div class="section-head">
-            <h2 class="section-title">Хочу посмотреть</h2>
+            <h2 class="section-title">${statusLabel('planned')}</h2>
             <span class="section-sub">${upcoming.length < planned.length ? `${upcoming.length} из ${planned.length}` : `${planned.length} ${plural(planned.length, 'запись', 'записи', 'записей')}`}</span>
           </div>
           <div class="panel"><div class="mini-list">${upcoming.map((item) => miniRow(item, { planned: true })).join('')}</div></div>
@@ -772,7 +737,6 @@
           <div class="genre-bars">${genreBars}</div>
         </div>
       </section>
-      ${yearSection}
       ${currentSection}
       ${upcomingSection}`;
   }
@@ -781,18 +745,135 @@
     const map = new Map();
     for (const item of list) {
       if (!item.year) continue;
-      const entry = map.get(item.year) || { year: item.year, count: 0, ratings: [] };
+      const entry = map.get(item.year) || { year: item.year, count: 0 };
       entry.count += 1;
-      if (item.rating != null) entry.ratings.push(item.rating);
       map.set(item.year, entry);
     }
-    return Array.from(map.values())
-      .map((entry) => ({
-        year: entry.year,
-        count: entry.count,
-        avg: entry.ratings.length ? entry.ratings.reduce((sum, rating) => sum + rating, 0) / entry.ratings.length : null
-      }))
-      .sort((a, b) => a.year - b.year);
+    return Array.from(map.values()).sort((a, b) => a.year - b.year);
+  }
+
+  function verticalBars(entries, ariaLabel) {
+    if (!entries.length) return '';
+    const max = entries.reduce((maxValue, entry) => Math.max(maxValue, entry.count), 1);
+    return entries.map((entry) => {
+      const height = Math.max(8, Math.round(entry.count / max * 100));
+      return `
+        <div class="year-col" title="${escapeAttr(entry.hint)}" aria-label="${escapeAttr(entry.hint)}">
+          <span class="year-value">${entry.count}</span>
+          <div class="year-bar-track"><div class="year-bar-fill" style="height:${height}%"></div></div>
+          <span class="year-label">${escapeHtml(entry.label)}</span>
+        </div>`;
+    }).join('');
+  }
+
+  function genreBarsHTML(genres) {
+    if (!genres.length) return '<div class="panel-empty">Добавьте жанры к записям — и здесь появится статистика.</div>';
+    const maxGenre = genres[0].count;
+    return genres.map((genre) => `
+      <div class="genre-bar">
+        <div class="genre-bar-head">
+          <span class="genre-bar-name">${escapeHtml(genre.name)}</span>
+          <span class="genre-bar-count">${genre.count} ${plural(genre.count, 'запись', 'записи', 'записей')}</span>
+        </div>
+        <div class="genre-bar-track"><div class="genre-bar-fill" style="width:${Math.max(6, Math.round(genre.count / maxGenre * 100))}%"></div></div>
+      </div>`).join('');
+  }
+
+  function statsHTML() {
+    const watched = items.filter((item) => item.status === 'watched');
+    const current = items.filter((item) => item.status === 'current');
+    const planned = items.filter((item) => item.status === 'planned');
+
+    const head = `
+      <div class="page-head">
+        <div class="page-head-main">
+          <div class="page-title-icon tint-overview">${icon('chart')}</div>
+          <div>
+            <div class="eyebrow">Аналитика</div>
+            <h1 class="page-title">Статистика</h1>
+            <p class="page-sub">Графики по годам, жанрам и оценкам</p>
+          </div>
+        </div>
+      </div>`;
+
+    if (!items.length) {
+      return head + `
+        <div class="empty tint-overview">
+          <div class="empty-icon">${icon('chart')}</div>
+          <h3>Статистики пока нет</h3>
+          <p>Добавьте записи с оценками и датами — здесь появятся графики по годам, жанрам и оценкам.</p>
+        </div>`;
+    }
+
+    const catRows = CATEGORY_ORDER.map((key) => {
+      const category = CATEGORIES[key];
+      const watchedList = categoryItems(key, 'watched');
+      const currentList = categoryItems(key, 'current');
+      const plannedList = categoryItems(key, 'planned');
+      return `
+        <div class="stats-cat tint-${key}">
+          <span class="stats-cat-icon">${icon(category.icon)}</span>
+          <div class="stats-cat-main">
+            <span class="stats-cat-name">${category.label}</span>
+            <span class="stats-cat-meta">${watchedList.length} посмотрено · ${currentList.length} сейчас · ${plannedList.length} в планах</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" data-nav="${key}">Открыть</button>
+        </div>`;
+    }).join('');
+
+    const yearStats = getYearStats(watched);
+    const yearBars = verticalBars(yearStats.map((entry) => ({
+      count: entry.count,
+      label: String(entry.year),
+      hint: `${entry.year}: ${entry.count} ${plural(entry.count, 'запись', 'записи', 'записей')}`
+    })), 'Сколько записей просмотрено по годам');
+
+    const unrated = watched.filter((item) => item.rating == null).length;
+    const ratingBars = verticalBars(Array.from({ length: 10 }, (_, index) => {
+      const value = index + 1;
+      const count = watched.filter((item) => item.rating === value).length;
+      return { count, label: String(value), hint: `Оценка ${value}: ${count} ${plural(count, 'запись', 'записи', 'записей')}` };
+    }), 'Сколько записей получила каждую оценку');
+
+    const genreList = getTopGenres(watched.length ? watched : items, 10);
+
+    const yearSection = yearStats.length
+      ? `<section class="section">
+          <div class="section-head">
+            <h2 class="section-title">По годам</h2>
+            <span class="section-sub">${watched.length} ${plural(watched.length, 'запись', 'записи', 'записей')} всего</span>
+          </div>
+          <div class="panel"><div class="year-chart" role="img" aria-label="Сколько записей просмотрено по годам">${yearBars}</div></div>
+        </section>`
+      : '';
+
+    const ratingSection = watched.length
+      ? `<section class="section">
+          <div class="section-head">
+            <h2 class="section-title">По оценкам</h2>
+            <span class="section-sub">${unrated ? `${unrated} без оценки` : 'все с оценками'}</span>
+          </div>
+          <div class="panel"><div class="year-chart" role="img" aria-label="Сколько записей получило каждую оценку">${ratingBars}</div></div>
+        </section>`
+      : '';
+
+    return head + `
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">По разделам</h2>
+          <span class="section-sub">${items.length} ${plural(items.length, 'запись', 'записи', 'записей')}</span>
+        </div>
+        <div class="panel"><div class="stats-cats">${catRows}</div></div>
+      </section>
+      ${yearSection}
+      ${ratingSection}
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">По жанрам</h2>
+          <span class="section-sub">${watched.length ? 'по просмотренному' : 'по коллекции'}</span>
+        </div>
+        <div class="panel"><div class="genre-bars">${genreBarsHTML(genreList)}</div></div>
+      </section>`;
   }
 
   /* ============================================================
@@ -817,7 +898,6 @@
     const watchedList = categoryItems(categoryKey, 'watched');
     const plannedList = categoryItems(categoryKey, 'planned');
     const currentList = categoryItems(categoryKey, 'current');
-    const avg = averageRating(watchedList);
     const genreOptions = getGenreOptions(categoryKey);
     if (state.genre !== 'all' && !genreOptions.some((genre) => norm(genre.name) === norm(state.genre))) {
       state.genre = 'all';
@@ -828,8 +908,11 @@
       persistPrefs();
     }
 
-    const subtitleParts = [`Посмотрено: ${watchedList.length}`, `Сейчас: ${currentList.length}`, `В планах: ${plannedList.length}`];
-    if (avg != null) subtitleParts.push(`Средняя: ${formatAvg(avg)}`);
+    const subtitleParts = [
+      `${statusLabel('watched', categoryKey)}: ${watchedList.length}`,
+      `Сейчас: ${currentList.length}`,
+      `В планах: ${plannedList.length}`
+    ];
 
     const activeSortValue = activeSort();
     const sortOptions = getSortOptions()
@@ -853,9 +936,9 @@
 
       <div class="toolbar">
         <div class="segmented" role="tablist" aria-label="Статус">
-          <button type="button" role="tab" aria-selected="${state.status === 'watched'}" class="${state.status === 'watched' ? 'active' : ''}" data-action="set-status" data-status="watched">Посмотрел <span class="seg-count">${watchedList.length}</span></button>
+          <button type="button" role="tab" aria-selected="${state.status === 'watched'}" class="${state.status === 'watched' ? 'active' : ''}" data-action="set-status" data-status="watched">${statusLabel('watched', categoryKey)} <span class="seg-count">${watchedList.length}</span></button>
           <button type="button" role="tab" aria-selected="${state.status === 'current'}" class="${state.status === 'current' ? 'active' : ''}" data-action="set-status" data-status="current"><span class="seg-full">${statusLabel('current', categoryKey)}</span><span class="seg-short">${statusShortLabel('current', categoryKey)}</span> <span class="seg-count">${currentList.length}</span></button>
-          <button type="button" role="tab" aria-selected="${state.status === 'planned'}" class="${state.status === 'planned' ? 'active' : ''}" data-action="set-status" data-status="planned"><span class="seg-full">Хочу посмотреть</span><span class="seg-short">В планах</span> <span class="seg-count">${plannedList.length}</span></button>
+          <button type="button" role="tab" aria-selected="${state.status === 'planned'}" class="${state.status === 'planned' ? 'active' : ''}" data-action="set-status" data-status="planned"><span class="seg-full">${statusLabel('planned', categoryKey)}</span><span class="seg-short">В планах</span> <span class="seg-count">${plannedList.length}</span></button>
         </div>
         <div class="toolbar-spacer"></div>
         <div class="search-field">
@@ -930,7 +1013,9 @@
   function updateChrome() {
     document.title = state.view === 'overview'
       ? 'Полка — личная коллекция'
-      : `${CATEGORIES[state.view].label} — Полка`;
+      : state.view === 'stats'
+        ? 'Статистика — Полка'
+        : `${CATEGORIES[state.view].label} — Полка`;
 
     $$('.nav-item[data-nav], .bottom-nav-item[data-nav]').forEach((element) => {
       const active = element.dataset.nav === state.view;
@@ -957,14 +1042,18 @@
   function renderApp() {
     const page = $('#page');
     if (!page) return;
-    page.innerHTML = state.view === 'overview' ? overviewHTML() : categoryHTML(state.view);
+    page.innerHTML = state.view === 'overview'
+      ? overviewHTML()
+      : state.view === 'stats'
+        ? statsHTML()
+        : categoryHTML(state.view);
     updateChrome();
-    if (state.view !== 'overview') renderResults();
+    if (CATEGORIES[state.view]) renderResults();
   }
 
   function navigate(view) {
-    if (view !== 'overview' && !CATEGORIES[view]) return;
-    if (state.view === 'overview' && view !== 'overview') state.status = 'watched';
+    if (view !== 'overview' && view !== 'stats' && !CATEGORIES[view]) return;
+    if ((state.view === 'overview' || state.view === 'stats') && CATEGORIES[view]) state.status = 'watched';
     state.view = view;
     state.search = '';
     state.genre = 'all';
@@ -1062,6 +1151,20 @@
     if (state.favoriteOnly && !item.favorite) renderResults();
   }
 
+  function markCurrent(id) {
+    const item = items.find((entry) => entry.id === id);
+    if (!item || item.status === 'current') return;
+    item.status = 'current';
+    item.rating = null;
+    item.month = null;
+    item.year = null;
+    item.updatedAt = new Date().toISOString();
+    const saved = persistItems();
+    closeModal();
+    renderApp();
+    if (saved) showToast(`Добавлено в «${statusLabel('current', item.category)}»`);
+  }
+
   /* ============================================================
      Обработчики событий
      ============================================================ */
@@ -1136,6 +1239,9 @@
       case 'mark-watched':
         openFormModal({ id, forceWatched: true });
         break;
+      case 'mark-current':
+        markCurrent(id);
+        break;
       case 'form-status':
         setFormStatus(target.dataset.status);
         break;
@@ -1174,6 +1280,20 @@
         break;
       case 'import-data':
         $('#import-input').click();
+        break;
+      case 'sync-connect': {
+        const tokenInput = $('#sync-token');
+        connectSync(tokenInput ? tokenInput.value : '');
+        break;
+      }
+      case 'sync-pull':
+        syncPull(true);
+        break;
+      case 'sync-push':
+        syncPush(true);
+        break;
+      case 'sync-disconnect':
+        disconnectSync();
         break;
       case 'clear-data':
         askClearAll();
@@ -1380,14 +1500,21 @@
     const updated = item.updatedAt && formatFullDate(item.updatedAt) !== formatFullDate(item.createdAt)
       ? ` · изменено ${formatFullDate(item.updatedAt)}`
       : '';
+    const progressFact = item.status === 'current' && item.progress
+      ? `<div class="fact"><div class="fact-label">Прогресс</div><div class="fact-value">${escapeHtml(item.progress)}</div></div>`
+      : '';
     const facts = watched
       ? `<div class="detail-facts">${rating}${dateFact}</div>`
-      : '';
+      : progressFact
+        ? `<div class="detail-facts">${progressFact}</div>`
+        : '';
     const favLabel = item.favorite ? 'В избранном' : 'В избранное';
     const doneLabel = item.category === 'books' ? 'Прочитал' : 'Посмотрел';
+    const startLabel = statusLabel('current', item.category);
     const actions = watched
       ? `<button class="btn btn-primary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>`
       : `<button class="btn btn-secondary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>
+         ${item.status === 'planned' ? `<button class="btn btn-secondary" type="button" data-action="mark-current" data-id="${escapeAttr(item.id)}">${icon('play')}${startLabel}</button>` : ''}
          <button class="btn btn-primary" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}">${icon('check')}${doneLabel}</button>`;
 
     const html = `
@@ -1441,6 +1568,8 @@
     const formTitle = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
     const watched = status === 'watched';
     const current = status === 'current';
+    const progressValue = existing ? existing.progress : '';
+    const progressPlaceholder = progressPlaceholderFor(category);
     const titleValue = existing ? existing.title : '';
     const genresValue = existing ? existing.genres.join(', ') : '';
     const authorValue = existing ? existing.author : '';
@@ -1489,12 +1618,18 @@
             <div class="field form-status">
               <span class="field-label" id="form-status-label">Статус</span>
               <div class="segmented" role="group" aria-labelledby="form-status-label">
-                <button type="button" data-action="form-status" data-status="watched" class="${watched ? 'active' : ''}" aria-pressed="${watched}">Посмотрел</button>
+                <button type="button" data-action="form-status" data-status="watched" class="${watched ? 'active' : ''}" aria-pressed="${watched}">${statusShortLabel('watched', category)}</button>
                 <button type="button" data-action="form-status" data-status="current" class="${current ? 'active' : ''}" aria-pressed="${current}">${statusShortLabel('current', category)}</button>
                 <button type="button" data-action="form-status" data-status="planned" class="${!watched && !current ? 'active' : ''}" aria-pressed="${!watched && !current}">В планах</button>
               </div>
               <input type="hidden" name="status" value="${status}">
             </div>
+          </div>
+
+          <div class="field only-current" id="field-progress"${current ? '' : ' hidden'}>
+            <label for="form-progress">Прогресс</label>
+            <input class="input" id="form-progress" name="progress" type="text" maxlength="120" value="${escapeAttr(progressValue)}" placeholder="${escapeAttr(progressPlaceholder)}" autocomplete="off">
+            <p class="field-hint">Необязательно. Например, сезон и серия или страница.</p>
           </div>
 
           <div class="only-watched"${watched ? '' : ' hidden'}>
@@ -1604,6 +1739,12 @@
     });
   }
 
+  function progressPlaceholderFor(category) {
+    if (category === 'books') return 'Например, стр. 214 из 640';
+    if (category === 'anime') return 'Например, 12 серия из 24';
+    return 'Например, 2 сезон, 4 серия';
+  }
+
   function setFormStatus(status) {
     const form = $('#item-form');
     if (!form || !STATUS_ORDER.includes(status)) return;
@@ -1617,6 +1758,8 @@
     });
     const watchedBlock = form.querySelector('.only-watched');
     if (watchedBlock) watchedBlock.hidden = status !== 'watched';
+    const progressBlock = form.querySelector('.only-current');
+    if (progressBlock) progressBlock.hidden = status !== 'current';
     const reviewLabel = form.querySelector('#form-review-label');
     if (reviewLabel) reviewLabel.textContent = status === 'watched' ? 'Рецензия' : 'Заметка';
     const review = form.querySelector('#form-review');
@@ -1674,6 +1817,8 @@
       const suggestions = CATEGORIES[category].genres;
       genreInput.placeholder = `Например, ${suggestions[0].toLowerCase()}, ${suggestions[1].toLowerCase()}`;
     }
+    const progressInput = form.querySelector('[name="progress"]');
+    if (progressInput) progressInput.placeholder = progressPlaceholderFor(category);
   }
 
   function submitItemForm(form) {
@@ -1713,6 +1858,10 @@
       if (!year) month = null;
     }
 
+    const progress = status === 'current'
+      ? String(form.querySelector('[name="progress"]').value || '').trim().slice(0, 120)
+      : '';
+
     const coverInput = form.querySelector('[name="cover"]');
     const coverRaw = String(coverInput.value || '').trim();
     if (coverRaw && !validCover(coverRaw)) {
@@ -1731,6 +1880,7 @@
       status,
       genres: normalizeGenres(form.querySelector('[name="genres"]').value),
       rating,
+      progress,
       month,
       year,
       author: category === 'books' ? String(form.querySelector('[name="author"]').value || '').trim().slice(0, 120) : '',
@@ -1905,7 +2055,7 @@
   function cinemetaToResults(json) {
     return (json.metas || [])
       .filter((meta) => meta.poster)
-      .slice(0, 6)
+      .slice(0, 8)
       .map((meta) => ({
         title: meta.name,
         year: meta.releaseInfo || null,
@@ -1919,26 +2069,94 @@
     const query = encodeURIComponent(title.trim().slice(0, 120));
 
     if (category === 'books') {
-      const json = await fetchJson(`https://openlibrary.org/search.json?q=${query}&limit=6&fields=title,author_name,first_publish_year,cover_i`);
-      const results = (json.docs || [])
-        .filter((doc) => doc.cover_i)
-        .slice(0, 6)
-        .map((doc) => ({
-          title: doc.title,
-          year: doc.first_publish_year || null,
-          author: (doc.author_name && doc.author_name[0]) || '',
-          genres: [],
-          poster: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
-        }));
-      return { results, source: 'Open Library' };
+      const results = [];
+      const seenTitles = new Set();
+      const pushResult = (result) => {
+        const key = norm(result.title);
+        if (result.poster && validCover(result.poster) && !seenTitles.has(key)) {
+          seenTitles.add(key);
+          results.push(result);
+        }
+      };
+      try {
+        const json = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=10&printType=books`);
+        (json.items || [])
+          .filter((entry) => entry.volumeInfo && entry.volumeInfo.imageLinks && entry.volumeInfo.imageLinks.thumbnail)
+          .forEach((entry) => {
+            const links = entry.volumeInfo.imageLinks;
+            const poster = String(links.medium || links.large || links.thumbnail || links.smallThumbnail || '')
+              .replace(/^http:\/\//i, 'https://')
+              .replace('zoom=1', 'zoom=2')
+              .replace('&edge=curl', '');
+            pushResult({
+              title: entry.volumeInfo.title,
+              year: entry.volumeInfo.publishedDate ? Number(String(entry.volumeInfo.publishedDate).slice(0, 4)) || null : null,
+              author: (entry.volumeInfo.authors && entry.volumeInfo.authors[0]) || '',
+              genres: [],
+              poster,
+              lang: entry.volumeInfo.language || '',
+              score: entry.volumeInfo.language === 'ru' ? 5 : 0
+            });
+          });
+        results.sort((a, b) => (b.score || 0) - (a.score || 0));
+      } catch (e) { /* Google Books недоступен — ищем в Open Library */ }
+
+      if (results.length < 3) {
+        try {
+          const fields = 'title,author_name,first_publish_year,cover_i';
+          const settled = await Promise.allSettled([
+            fetchJson(`https://openlibrary.org/search.json?q=${query}&limit=10&fields=${fields}`),
+            fetchJson(`https://openlibrary.org/search.json?title=${query}&limit=10&fields=${fields}`)
+          ]);
+          const docs = [];
+          const seenDocs = new Set();
+          settled.forEach((attempt) => {
+            if (attempt.status !== 'fulfilled' || !attempt.value.docs) return;
+            attempt.value.docs.forEach((doc) => {
+              if (doc.cover_i && !seenDocs.has(doc.cover_i)) {
+                seenDocs.add(doc.cover_i);
+                docs.push(doc);
+              }
+            });
+          });
+
+          const queryWords = norm(query).split(/\s+/).filter((word) => word.length > 2);
+          docs
+            .map((doc, index) => {
+              const title = doc.title || '';
+              const normTitle = norm(title);
+              let score = 0;
+              if (normTitle === norm(query)) score = 4;
+              else if (queryWords.length && queryWords.every((word) => normTitle.includes(word))) score = 3;
+              else if (normTitle.includes(norm(query))) score = 2;
+              return {
+                title,
+                year: doc.first_publish_year || null,
+                author: (doc.author_name && doc.author_name[0]) || '',
+                genres: [],
+                poster: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`,
+                score,
+                index
+              };
+            })
+            .filter((result) => validCover(result.poster))
+            .sort((a, b) => b.score - a.score || a.index - b.index)
+            .slice(0, 8)
+            .forEach(pushResult);
+        } catch (e) { /* Open Library тоже недоступен */ }
+      }
+
+      if (!results.length) throw new Error('no-book-results');
+      const top = results.slice(0, 8).map(({ score, index, lang, ...rest }) => rest);
+      return { results: top, source: top.some((result) => result.poster.includes('books.google')) ? 'Google Books' : 'Open Library' };
     }
 
     if (category === 'anime') {
       try {
-        const json = await fetchJson(`https://api.jikan.moe/v4/anime?q=${query}&limit=6`);
+        const json = await fetchJson(`https://api.jikan.moe/v4/anime?q=${query}&limit=8`);
         const results = (json.data || [])
           .filter((entry) => entry.images && entry.images.jpg && entry.images.jpg.image_url)
-          .slice(0, 6)
+          .slice(0, 8)
           .map((entry) => ({
             title: entry.title_english || entry.title,
             year: entry.year || (entry.aired && entry.aired.prop && entry.aired.prop.from && entry.aired.prop.from.year) || null,
@@ -1997,7 +2215,9 @@
       search = await searchPosters(title, category);
     } catch (e) {
       if (!document.contains(elements.box)) return;
-      elements.results.innerHTML = '<div class="poster-state">Не удалось получить результаты. Проверьте соединение или добавьте фото вручную.</div>';
+      elements.results.innerHTML = /no-book-results/.test(String(e))
+        ? '<div class="poster-state">Ничего не нашлось. Попробуйте уточнить название, проверить раскладку или добавьте фото вручную.</div>'
+        : '<div class="poster-state">Не удалось получить результаты. Проверьте соединение или добавьте фото вручную.</div>';
       return;
     }
     if (!document.contains(elements.box)) return;
@@ -2131,6 +2351,52 @@
     return `${kb.toFixed(kb < 10 ? 1 : 0).replace('.', ',')} КБ`;
   }
 
+  function settingsSyncBlock() {
+    const sync = loadSync();
+    if (!sync) {
+      return `
+        <div class="settings-row">
+          <span class="settings-row-icon">${icon('cloud')}</span>
+          <div class="settings-row-main">
+            <div class="settings-row-title">Синхронизация через GitHub</div>
+            <div class="settings-row-sub">Одна коллекция на ПК и iPhone</div>
+          </div>
+        </div>
+        <div class="settings-row">
+          <input class="input sync-token" id="sync-token" type="password" placeholder="Токен: ghp_…" autocomplete="off" spellcheck="false" aria-label="Токен GitHub">
+          <button class="btn btn-secondary btn-sm" type="button" data-action="sync-connect">Подключить</button>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-main">
+            <a class="sync-link" href="https://github.com/settings/tokens/new?description=%D0%9F%D0%BE%D0%BB%D0%BA%D0%B0%20sync&scopes=gist" target="_blank" rel="noopener">Создать классический токен с правом «gist» ↗</a>
+            <div class="settings-row-sub">Токен хранится только на этом устройстве. Коллекция — в тайном гисте вашего аккаунта.</div>
+          </div>
+        </div>`;
+    }
+
+    const stamp = sync.lastSyncAt ? formatFullDate(sync.lastSyncAt) : '—';
+    return `
+      <div class="settings-row">
+        <span class="settings-row-icon">${icon('cloud')}</span>
+        <div class="settings-row-main">
+          <div class="settings-row-title">Подключено к GitHub</div>
+          <div class="settings-row-sub">Последняя синхронизация: ${stamp} · автоматически</div>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="sync-actions">
+          <button class="btn btn-secondary btn-sm" type="button" data-action="sync-pull">Проверить</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="sync-push">Отправить</button>
+          <button class="btn btn-danger-soft btn-sm" type="button" data-action="sync-disconnect">Отключить</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-main">
+          <div class="settings-row-sub">На другом устройстве откройте «Полку», вставьте этот же токен — и коллекция подтянется сама.</div>
+        </div>
+      </div>`;
+  }
+
   function openSettingsModal() {
     const count = items.length;
     let size = '0 Б';
@@ -2167,6 +2433,13 @@
         </div>
 
         <div class="settings-section">
+          <div class="settings-title">Синхронизация</div>
+          <div class="settings-card">
+            ${settingsSyncBlock()}
+          </div>
+        </div>
+
+        <div class="settings-section">
           <div class="settings-title">Данные</div>
           <div class="settings-card">
             <div class="settings-row">
@@ -2198,7 +2471,7 @@
 
         <div class="app-about">
           Полка · ${count} ${plural(count, 'запись', 'записи', 'записей')} · ${size}<br>
-          Данные хранятся только в этом браузере.
+          ${loadSync() ? 'Синхронизация с GitHub включена.' : 'Данные хранятся только в этом браузере.'}
         </div>
       </div>
       <div class="modal-foot">
@@ -2292,6 +2565,208 @@
   }
 
   /* ============================================================
+     Синхронизация через GitHub Gist
+     ============================================================ */
+
+  const SYNC_KEY = 'polka.sync.v1';
+  const SYNC_FILE = 'polka-data.json';
+  let syncTimer = null;
+  let syncBusy = false;
+
+  function loadSync() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.token || !raw.gistId) return null;
+      return {
+        token: String(raw.token),
+        gistId: String(raw.gistId),
+        auto: raw.auto !== false,
+        lastSyncAt: raw.lastSyncAt || null,
+        lastLocalChangeAt: raw.lastLocalChangeAt || null
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSync(sync) {
+    try {
+      if (sync) localStorage.setItem(SYNC_KEY, JSON.stringify(sync));
+      else localStorage.removeItem(SYNC_KEY);
+    } catch (e) { /* noop */ }
+  }
+
+  async function ghApi(path, options = {}) {
+    const sync = loadSync();
+    const response = await fetch(`https://api.github.com${path}`, {
+      method: options.method || 'GET',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${sync.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+    if (!response.ok) {
+      const error = new Error(`github-${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return response.json();
+  }
+
+  function syncPayload() {
+    return {
+      app: 'polka',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      items
+    };
+  }
+
+  async function connectSync(tokenRaw) {
+    const token = String(tokenRaw || '').trim();
+    if (token.length < 20) {
+      showToast('Вставьте токен GitHub с доступом к gist');
+      return;
+    }
+    saveSync({ token, gistId: '', auto: true, lastSyncAt: null, lastLocalChangeAt: null });
+    try {
+      const user = await ghApi('/user');
+      const gists = await ghApi('/gists?per_page=100');
+      const existing = (Array.isArray(gists) ? gists : []).find((gist) => gist.files && gist.files[SYNC_FILE]);
+      const sync = loadSync();
+
+      if (existing) {
+        sync.gistId = existing.id;
+        saveSync(sync);
+        if (!items.length) {
+          await syncPull(true);
+        } else {
+          const remoteStamp = (() => {
+            try { return JSON.parse(existing.files[SYNC_FILE].content).exportedAt || null; } catch (e) { return null; }
+          })();
+          sync.lastSyncAt = remoteStamp;
+          saveSync(sync);
+          showToast(`Подключено: ${user.login}. Данные на устройстве сохранены.`);
+        }
+      } else {
+        const payload = syncPayload();
+        const gist = await ghApi('/gists', {
+          method: 'POST',
+          body: {
+            description: 'Полка — синхронизация коллекции',
+            public: false,
+            files: { [SYNC_FILE]: { content: JSON.stringify(payload) } }
+          }
+        });
+        sync.gistId = gist.id;
+        sync.lastSyncAt = payload.exportedAt;
+        saveSync(sync);
+        showToast(`Синхронизация подключена: ${user.login}`);
+      }
+    } catch (e) {
+      saveSync(null);
+      showToast('Не удалось подключиться. Проверьте соединение и токен (нужен классический токен с правом «gist»).');
+    }
+    if (document.querySelector('.modal')) openSettingsModal();
+  }
+
+  function disconnectSync() {
+    saveSync(null);
+    showToast('Синхронизация отключена. Данные остались на устройстве.');
+    if (document.querySelector('.modal')) openSettingsModal();
+  }
+
+  async function syncPush(manual = false) {
+    const sync = loadSync();
+    if (!sync || !sync.gistId || syncBusy) return;
+    syncBusy = true;
+    try {
+      const payload = syncPayload();
+      await ghApi(`/gists/${sync.gistId}`, {
+        method: 'PATCH',
+        body: { files: { [SYNC_FILE]: { content: JSON.stringify(payload) } } }
+      });
+      sync.lastSyncAt = payload.exportedAt;
+      saveSync(sync);
+      if (manual) showToast('Коллекция отправлена на сервер');
+    } catch (e) {
+      if (manual) showToast('Не удалось отправить данные. Проверьте соединение и токен.');
+    } finally {
+      syncBusy = false;
+    }
+    if (manual && document.querySelector('.modal')) openSettingsModal();
+  }
+
+  async function syncPull(manual = false) {
+    const sync = loadSync();
+    if (!sync || !sync.gistId || syncBusy) return;
+    syncBusy = true;
+    try {
+      const gist = await ghApi(`/gists/${sync.gistId}`);
+      const file = gist.files && gist.files[SYNC_FILE];
+      if (!file || !file.content) throw new Error('no-file');
+      const parsed = JSON.parse(file.content);
+      const remoteStamp = parsed.exportedAt || new Date().toISOString();
+      if (!manual && sync.lastSyncAt && remoteStamp <= sync.lastSyncAt) return;
+
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+      if (!list) throw new Error('bad-format');
+      const seen = new Set();
+      const imported = list.map(sanitizeItem).filter(Boolean).map((item) => {
+        if (seen.has(item.id)) item.id = uid();
+        seen.add(item.id);
+        return item;
+      });
+      if (!imported.length) throw new Error('empty');
+
+      items = imported;
+      try { localStorage.setItem(ITEMS_KEY, JSON.stringify(items)); } catch (e) { /* noop */ }
+      const fresh = loadSync();
+      fresh.lastSyncAt = remoteStamp;
+      saveSync(fresh);
+
+      state.view = 'overview';
+      state.status = 'watched';
+      state.search = '';
+      state.genre = 'all';
+      state.favoriteOnly = false;
+      renderApp();
+      showToast(manual ? 'Загружено с сервера' : 'Коллекция обновлена с другого устройства');
+    } catch (e) {
+      if (manual) showToast('Не удалось загрузить данные. Проверьте соединение и токен.');
+    } finally {
+      syncBusy = false;
+    }
+    if (manual && document.querySelector('.modal')) openSettingsModal();
+  }
+
+  function scheduleSyncPush() {
+    const sync = loadSync();
+    if (!sync || !sync.auto || !sync.gistId) return;
+    sync.lastLocalChangeAt = new Date().toISOString();
+    saveSync(sync);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      const current = loadSync();
+      if (current && current.auto && current.gistId && (!current.lastSyncAt || (current.lastLocalChangeAt && current.lastLocalChangeAt > current.lastSyncAt))) {
+        syncPush(false);
+      }
+    }, 2500);
+  }
+
+  function autoSyncOnStart() {
+    const sync = loadSync();
+    if (!sync || !sync.auto || !sync.gistId) return;
+    if (sync.lastLocalChangeAt && sync.lastSyncAt && sync.lastLocalChangeAt > sync.lastSyncAt) {
+      syncPush(false);
+    } else {
+      syncPull(false);
+    }
+  }
+
+  /* ============================================================
      Тост
      ============================================================ */
 
@@ -2348,6 +2823,7 @@
     }, true);
 
     renderApp();
+    autoSyncOnStart();
   }
 
   init();
