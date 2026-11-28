@@ -1,0 +1,2081 @@
+(() => {
+  'use strict';
+
+  /* ============================================================
+     Константы
+     ============================================================ */
+
+  const CATEGORY_ORDER = ['movies', 'series', 'anime', 'books'];
+
+  const CATEGORIES = {
+    movies: {
+      label: 'Фильмы',
+      singular: 'Фильм',
+      icon: 'film',
+      addLabel: 'Добавить фильм',
+      formTitle: 'Новый фильм',
+      emptyWatched: 'Пока нет просмотренных фильмов',
+      emptyPlanned: 'Пока нет фильмов в планах',
+      emptyWatchedText: 'Здесь появятся фильмы, которые вы уже посмотрели. Поставьте оценку и сохраните впечатления.',
+      emptyPlannedText: 'Добавьте фильмы, которые хотите посмотреть, — они будут ждать вас здесь.',
+      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Боевик', 'Мелодрама', 'Детектив', 'Ужасы', 'Приключения', 'Анимация', 'Криминал', 'Биография']
+    },
+    series: {
+      label: 'Сериалы',
+      singular: 'Сериал',
+      icon: 'tv',
+      addLabel: 'Добавить сериал',
+      formTitle: 'Новый сериал',
+      emptyWatched: 'Пока нет просмотренных сериалов',
+      emptyPlanned: 'Пока нет сериалов в планах',
+      emptyWatchedText: 'Здесь появятся сериалы, которые вы уже посмотрели. Можно оценить их и написать пару слов.',
+      emptyPlannedText: 'Добавьте сериалы, которые хотите посмотреть, — они будут ждать вас здесь.',
+      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Детектив', 'Криминал', 'Мелодрама', 'Документальный', 'Фэнтези', 'Исторический']
+    },
+    anime: {
+      label: 'Аниме',
+      singular: 'Аниме',
+      icon: 'sparkles',
+      addLabel: 'Добавить аниме',
+      formTitle: 'Новое аниме',
+      emptyWatched: 'Пока нет просмотренного аниме',
+      emptyPlanned: 'Пока нет аниме в планах',
+      emptyWatchedText: 'Здесь появятся аниме, которые вы уже посмотрели. Оценка и рецензия помогут вспомнить впечатления.',
+      emptyPlannedText: 'Добавьте аниме, которые хотите посмотреть, — они будут ждать вас здесь.',
+      genres: ['Сёнэн', 'Сёдзё', 'Исэкай', 'Романтика', 'Фэнтези', 'Комедия', 'Драма', 'Триллер', 'Слайс-оф-лайф', 'Меха', 'Спорт', 'Приключения']
+    },
+    books: {
+      label: 'Книги',
+      singular: 'Книга',
+      icon: 'book',
+      addLabel: 'Добавить книгу',
+      formTitle: 'Новая книга',
+      emptyWatched: 'Пока нет прочитанных книг',
+      emptyPlanned: 'Пока нет книг в планах',
+      emptyWatchedText: 'Здесь появятся книги, которые вы уже прочитали. Можно сохранить оценку, автора и впечатления.',
+      emptyPlannedText: 'Добавьте книги, которые хотите прочитать, — они будут ждать вас здесь.',
+      genres: ['Роман', 'Фантастика', 'Фэнтези', 'Детектив', 'Нон-фикшн', 'Психология', 'История', 'Поэзия', 'Классика', 'Биография', 'Триллер', 'Саморазвитие']
+    }
+  };
+
+  const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const SORT_LABELS = {
+    newest: 'По дате добавления',
+    rating: 'По оценке',
+    watched: 'По дате просмотра',
+    title: 'По названию'
+  };
+  const HUE = { movies: 236, series: 278, anime: 342, books: 26 };
+  const ITEMS_KEY = 'polka.items.v1';
+  const PREFS_KEY = 'polka.prefs.v1';
+  const SORT_MIGRATED_KEY = 'polka.sort-migrated.v1';
+  const CURRENT_YEAR = new Date().getFullYear();
+
+  /* ============================================================
+     Утилиты
+     ============================================================ */
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[ch]));
+  }
+  const escapeAttr = escapeHtml;
+
+  function icon(name, className = 'icon') {
+    return `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  }
+
+  function uid() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (e) {}
+    return 'it_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function hashString(str) {
+    let hash = 2166136261;
+    for (let i = 0; i < str.length; i += 1) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function norm(value) {
+    return String(value ?? '').toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
+  }
+
+  function plural(number, one, few, many) {
+    const abs = Math.abs(number) % 100;
+    const last = abs % 10;
+    if (abs > 10 && abs < 20) return many;
+    if (last > 1 && last < 5) return few;
+    if (last === 1) return one;
+    return many;
+  }
+
+  function formatAvg(value) {
+    return Number(value).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  function formatMonthYear(month, year) {
+    if (!year) return '';
+    if (!month) return String(year);
+    return `${MONTHS[month - 1]} ${year}`;
+  }
+
+  function formatFullDate(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return `${date.getDate()} ${MONTHS_GENITIVE[date.getMonth()]} ${date.getFullYear()}`;
+  }
+
+  function toIsoDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+  }
+
+  function coverVars(title, category) {
+    const hash = hashString(`${category}:${title}`);
+    const base = HUE[category] ?? 220;
+    const hue1 = (base + (hash % 26) - 13 + 360) % 360;
+    const hue2 = (base + ((hash >>> 6) % 40) - 20 + 360) % 360;
+    const sat1 = 60 + (hash % 16);
+    const sat2 = Math.max(46, sat1 - 10);
+    const light1 = 54 + ((hash >>> 3) % 9);
+    const light2 = 33 + ((hash >>> 9) % 9);
+    return `--c1:hsl(${hue1} ${sat1}% ${light1}%);--c2:hsl(${hue2} ${sat2}% ${light2}%)`;
+  }
+
+  function initialOf(title) {
+    const chars = Array.from(String(title).trim());
+    const first = chars.find((ch) => /[\p{L}\p{N}]/u.test(ch)) || chars[0] || '?';
+    return first.toUpperCase();
+  }
+
+  function normalizeGenres(input) {
+    const source = Array.isArray(input) ? input : String(input ?? '').split(',');
+    const seen = new Set();
+    const result = [];
+    for (let value of source) {
+      value = String(value).trim().replace(/\s+/g, ' ').slice(0, 40);
+      const key = norm(value);
+      if (value && !seen.has(key)) {
+        seen.add(key);
+        result.push(value);
+      }
+      if (result.length >= 6) break;
+    }
+    return result;
+  }
+
+  const COVER_DATA_LIMIT = 280000;
+
+  function validCover(url) {
+    const value = String(url ?? '').trim();
+    if (/^https?:\/\/\S+$/i.test(value)) return value.slice(0, 2000);
+    if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(value)) {
+      return value.length <= COVER_DATA_LIMIT ? value : '';
+    }
+    return '';
+  }
+
+  function sanitizeItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const title = String(raw.title ?? '').trim().slice(0, 200);
+    if (!title) return null;
+    const category = CATEGORY_ORDER.includes(raw.category) ? raw.category : null;
+    if (!category) return null;
+
+    const status = raw.status === 'planned' ? 'planned' : 'watched';
+    const genres = normalizeGenres(raw.genres ?? raw.genre);
+
+    let rating = Number(raw.rating);
+    rating = Number.isFinite(rating) && rating >= 1 && rating <= 10 ? Math.round(rating) : null;
+    if (status === 'planned') rating = null;
+
+    let month = Number(raw.month);
+    month = Number.isInteger(month) && month >= 1 && month <= 12 ? month : null;
+    let year = Number(raw.year);
+    year = Number.isInteger(year) && year >= 1900 && year <= CURRENT_YEAR ? year : null;
+    if (!year) month = null;
+    if (status === 'planned') {
+      month = null;
+      year = null;
+    }
+
+    const createdAt = toIsoDate(raw.createdAt) || new Date().toISOString();
+    return {
+      id: String(raw.id || uid()),
+      title,
+      category,
+      status,
+      genres,
+      rating,
+      review: String(raw.review ?? '').trim().slice(0, 5000),
+      month,
+      year,
+      author: category === 'books' ? String(raw.author ?? '').trim().slice(0, 120) : '',
+      cover: validCover(raw.cover),
+      favorite: Boolean(raw.favorite),
+      createdAt,
+      updatedAt: toIsoDate(raw.updatedAt) || createdAt
+    };
+  }
+
+  /* ============================================================
+     Хранилище
+     ============================================================ */
+
+  let items = [];
+  let prefs = { theme: 'system', view: 'grid', sort: 'watched' };
+
+  const state = {
+    view: 'overview',
+    status: 'watched',
+    search: '',
+    genre: 'all',
+    favoriteOnly: false
+  };
+
+  function loadItems() {
+    try {
+      const raw = localStorage.getItem(ITEMS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.items) ? parsed.items : [];
+      const seen = new Set();
+      return list.map(sanitizeItem).filter(Boolean).map((item) => {
+        if (seen.has(item.id)) item.id = uid();
+        seen.add(item.id);
+        return item;
+      });
+    } catch (e) {
+      console.warn('Не удалось загрузить коллекцию', e);
+      return [];
+    }
+  }
+
+  function loadPrefs() {
+    const defaults = { theme: 'system', view: 'grid', sort: 'watched' };
+    try {
+      const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+      let sort = ['newest', 'rating', 'watched', 'title'].includes(raw.sort) ? raw.sort : defaults.sort;
+
+      /* Однократная миграция: раньше по умолчанию sorting был «по дате добавления»,
+         теперь в «Посмотрел» по умолчанию хронология просмотра. */
+      if (raw.sort === 'newest' && !localStorage.getItem(SORT_MIGRATED_KEY)) {
+        sort = 'watched';
+        try { localStorage.setItem(SORT_MIGRATED_KEY, '1'); } catch (e) { /* noop */ }
+      }
+
+      return {
+        theme: ['system', 'light', 'dark'].includes(raw.theme) ? raw.theme : defaults.theme,
+        view: ['grid', 'list'].includes(raw.view) ? raw.view : defaults.view,
+        sort
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  function persistItems() {
+    try {
+      localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+      return true;
+    } catch (e) {
+      showToast('Не удалось сохранить данные. Возможно, закончилось место.');
+      return false;
+    }
+  }
+
+  function persistPrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch (e) {
+      console.warn('Не удалось сохранить настройки', e);
+    }
+  }
+
+  /* ============================================================
+     Тема
+     ============================================================ */
+
+  const mediaDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function effectiveTheme() {
+    if (prefs.theme === 'system') return mediaDark.matches ? 'dark' : 'light';
+    return prefs.theme;
+  }
+
+  function updateThemeUI() {
+    const theme = effectiveTheme();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'dark' ? '#0b0b0d' : '#f5f5f7';
+
+    $$('[data-theme-icon] use').forEach((use) => {
+      use.setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+    });
+    $$('[data-theme-label]').forEach((label) => {
+      label.textContent = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+    });
+    $$('[data-theme-choice]').forEach((button) => {
+      const active = button.dataset.themeChoice === prefs.theme;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function applyTheme() {
+    const theme = effectiveTheme();
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    updateThemeUI();
+  }
+
+  function setTheme(theme) {
+    if (!['system', 'light', 'dark'].includes(theme)) return;
+    prefs.theme = theme;
+    persistPrefs();
+    applyTheme();
+  }
+
+  function toggleTheme() {
+    prefs.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    persistPrefs();
+    applyTheme();
+  }
+
+  if (typeof mediaDark.addEventListener === 'function') {
+    mediaDark.addEventListener('change', () => {
+      if (prefs.theme === 'system') applyTheme();
+    });
+  }
+
+  /* ============================================================
+     Подсчёты
+     ============================================================ */
+
+  function categoryItems(category, status = null) {
+    return items.filter((item) => item.category === category && (!status || item.status === status));
+  }
+
+  function averageRating(list) {
+    const rated = list.filter((item) => item.rating != null);
+    if (!rated.length) return null;
+    return rated.reduce((sum, item) => sum + item.rating, 0) / rated.length;
+  }
+
+  function getTopGenres(list, limit = 5) {
+    const map = new Map();
+    for (const item of list) {
+      for (const genre of item.genres) {
+        const key = norm(genre);
+        const entry = map.get(key);
+        if (entry) entry.count += 1;
+        else map.set(key, { name: genre, count: 1 });
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'))
+      .slice(0, limit);
+  }
+
+  function getGenreOptions(category, status = state.status) {
+    const map = new Map();
+    for (const item of categoryItems(category, status)) {
+      for (const genre of item.genres) {
+        const key = norm(genre);
+        const entry = map.get(key);
+        if (entry) entry.count += 1;
+        else map.set(key, { name: genre, count: 1 });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+  }
+
+  function getSortOptions() {
+    return state.status === 'watched' ? ['watched', 'rating', 'newest', 'title'] : ['newest', 'title'];
+  }
+
+  function defaultSortFor(status) {
+    return status === 'watched' ? 'watched' : 'newest';
+  }
+
+  function watchedKey(item) {
+    return item.year ? item.year * 12 + (item.month || 1) : 0;
+  }
+
+  function compareNewest(a, b) {
+    return new Date(b.createdAt) - new Date(a.createdAt) || a.title.localeCompare(b.title, 'ru');
+  }
+
+  function compareOldest(a, b) {
+    return new Date(a.createdAt) - new Date(b.createdAt) || a.title.localeCompare(b.title, 'ru');
+  }
+
+  function sortItems(list) {
+    const result = list.slice();
+    if (state.sort === 'rating') {
+      result.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || compareNewest(a, b));
+    } else if (state.sort === 'watched') {
+      /* В «Посмотрел» — хронология: сверху более ранние просмотры, снизу поздние */
+      result.sort((a, b) => watchedKey(a) - watchedKey(b) || compareOldest(a, b));
+    } else if (state.sort === 'title') {
+      result.sort((a, b) => a.title.localeCompare(b.title, 'ru', { sensitivity: 'base', numeric: true }));
+    } else {
+      result.sort(compareNewest);
+    }
+    return result;
+  }
+
+  function filterItems(list) {
+    const terms = norm(state.search).split(/\s+/).filter(Boolean);
+    return list.filter((item) => {
+      if (state.favoriteOnly && !item.favorite) return false;
+      if (state.genre !== 'all' && !item.genres.some((genre) => norm(genre) === norm(state.genre))) return false;
+      if (terms.length) {
+        const haystack = norm([
+          item.title,
+          item.author,
+          ...item.genres,
+          item.review,
+          CATEGORIES[item.category].label
+        ].join(' '));
+        if (!terms.every((term) => haystack.includes(term))) return false;
+      }
+      return true;
+    });
+  }
+
+  /* ============================================================
+     Общие кусочки разметки
+     ============================================================ */
+
+  function metaLine(item) {
+    const category = CATEGORIES[item.category];
+    const parts = [];
+    if (item.category === 'books' && item.author) parts.push(item.author);
+    else if (item.genres.length) parts.push(item.genres[0]);
+    if (item.status === 'watched' && item.year) parts.push(formatMonthYear(item.month, item.year));
+    if (!parts.length) parts.push(category.singular);
+    return parts.join(' · ');
+  }
+
+  function metaShort(item) {
+    const category = CATEGORIES[item.category];
+    if (item.category === 'books' && item.author) return item.author;
+    if (item.genres.length) return item.genres[0];
+    return category.singular;
+  }
+
+  function dateLine(item) {
+    return item.status === 'watched' ? formatMonthYear(item.month, item.year) : '';
+  }
+
+  function coverMarkup(item, className = 'cover', initialClass = 'cover-initial') {
+    const style = coverVars(item.title, item.category);
+    const image = item.cover
+      ? `<img class="cover-img" src="${escapeAttr(item.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      : '';
+    return {
+      style,
+      inner: `${image}<span class="${initialClass}">${escapeHtml(initialOf(item.title))}</span>`
+    };
+  }
+
+  function itemCard(item) {
+    const category = CATEGORIES[item.category];
+    const cover = coverMarkup(item);
+    const favoriteLabel = item.favorite ? 'Убрать из избранного' : 'В избранное';
+    const quote = item.review
+      ? `<span class="meta-quote" title="Есть рецензия">${icon('quote')}</span>`
+      : '';
+    const rating = item.rating != null
+      ? `<span class="rating-badge">${icon('star')}${item.rating}</span>`
+      : '';
+    return `
+      <article class="item-card" data-action="open-item" data-id="${escapeAttr(item.id)}" role="button" tabindex="0" aria-label="Открыть «${escapeAttr(item.title)}»">
+        <div class="cover" style="${cover.style}">
+          ${cover.inner}
+          <span class="cover-watermark">${icon(category.icon)}</span>
+          <button class="heart-btn${item.favorite ? ' is-active' : ''}" type="button" data-action="toggle-fav" data-id="${escapeAttr(item.id)}" aria-label="${favoriteLabel}" aria-pressed="${item.favorite}">${icon('heart')}</button>
+          ${rating}
+        </div>
+        <div class="card-body">
+          <h3 class="card-title">${escapeHtml(item.title)}</h3>
+          <div class="card-meta">
+            <span class="card-meta-text">${escapeHtml(metaLine(item))}</span>
+            ${quote}
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function listRow(item) {
+    const cover = coverMarkup(item, 'list-cover', 'mini-initial');
+    const favoriteLabel = item.favorite ? 'Убрать из избранного' : 'В избранное';
+    const review = item.review
+      ? `<div class="list-review">${icon('quote')}<span>${escapeHtml(item.review)}</span></div>`
+      : '<div class="list-review"></div>';
+    const rating = item.rating != null
+      ? `<div class="list-rating">${icon('star')}${item.rating}</div>`
+      : '<div class="list-rating"></div>';
+    return `
+      <article class="list-row" data-action="open-item" data-id="${escapeAttr(item.id)}" role="button" tabindex="0" aria-label="Открыть «${escapeAttr(item.title)}»">
+        <div class="${'list-cover'}" style="${cover.style}">${cover.inner}</div>
+        <div class="list-main">
+          <div class="list-title">${escapeHtml(item.title)}</div>
+          <div class="list-meta">${escapeHtml(metaShort(item))}</div>
+        </div>
+        ${review}
+        ${rating}
+        <div class="list-date">${escapeHtml(dateLine(item))}</div>
+        <button class="list-heart${item.favorite ? ' is-active' : ''}" type="button" data-action="toggle-fav" data-id="${escapeAttr(item.id)}" aria-label="${favoriteLabel}" aria-pressed="${item.favorite}">${icon('heart')}</button>
+      </article>`;
+  }
+
+  function miniRow(item, options = {}) {
+    const category = CATEGORIES[item.category];
+    const cover = coverMarkup(item, 'mini-cover', 'mini-initial');
+    const metaParts = [category.singular];
+    if (options.planned) {
+      if (item.genres.length) metaParts.push(item.genres[0]);
+    } else if (item.year) {
+      metaParts.push(formatMonthYear(item.month, item.year));
+    }
+    const rating = !options.planned && item.rating != null
+      ? `<span class="mini-rating">${icon('star')}${item.rating}</span>`
+      : '';
+    const quickCheck = options.planned
+      ? `<button class="mini-check" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}" aria-label="Отметить просмотренным" title="Отметить просмотренным">${icon('check')}</button>`
+      : '';
+    return `
+      <div class="mini-row" data-action="open-item" data-id="${escapeAttr(item.id)}" role="button" tabindex="0" aria-label="Открыть «${escapeAttr(item.title)}»">
+        <div class="mini-cover" style="${cover.style}">${cover.inner}</div>
+        <div class="mini-main">
+          <div class="mini-title">${escapeHtml(item.title)}</div>
+          <div class="mini-meta">${escapeHtml(metaParts.join(' · '))}</div>
+        </div>
+        ${rating}
+        ${quickCheck}
+      </div>`;
+  }
+
+  /* ============================================================
+     Страница «Обзор»
+     ============================================================ */
+
+  function statCard(label, value, note, iconName, extraClass = '') {
+    return `
+      <div class="stat-card">
+        <div class="stat-label">${label}</div>
+        <div class="stat-value">${value}</div>
+        <div class="stat-note">${note}</div>
+        <span class="stat-icon ${extraClass}">${icon(iconName)}</span>
+      </div>`;
+  }
+
+  function welcomeHTML() {
+    const buttons = CATEGORY_ORDER.map((key) => {
+      const category = CATEGORIES[key];
+      return `<button class="btn btn-secondary" type="button" data-action="add" data-cat="${key}">${icon(category.icon)}${category.addLabel}</button>`;
+    }).join('');
+    return `
+      <div class="welcome">
+        <div class="welcome-icon">${icon('logo')}</div>
+        <h2>Соберите свою полку</h2>
+        <p>Добавьте первый фильм, сериал, аниме или книгу. Отмечайте просмотренное, сохраняйте оценки и рецензии, а список желаемого пусть ждёт своего часа.</p>
+        <div class="welcome-actions">${buttons}</div>
+        <p class="welcome-hint">Всё хранится только в вашем браузере. Резервную копию можно сделать в настройках.</p>
+      </div>`;
+  }
+
+  function overviewHTML() {
+    const watched = items.filter((item) => item.status === 'watched');
+    const planned = items.filter((item) => item.status === 'planned');
+    const rated = watched.filter((item) => item.rating != null);
+    const avg = rated.length ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length : null;
+    const reviews = watched.filter((item) => item.review).length;
+    const recent = watched.slice().sort((a, b) => watchedKey(b) - watchedKey(a) || compareNewest(a, b)).slice(0, 5);
+    const upcoming = planned.slice().sort(compareNewest).slice(0, 4);
+    const genres = getTopGenres(watched.length ? watched : items, 5);
+
+    const head = `
+      <div class="page-head">
+        <div class="page-head-main">
+          <div class="page-title-icon tint-overview">${icon('overview')}</div>
+          <div>
+            <div class="eyebrow">Коллекция</div>
+            <h1 class="page-title">Обзор</h1>
+            <p class="page-sub">Всё, что вы посмотрели и хотите посмотреть</p>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" type="button" data-action="add">${icon('plus')}Добавить</button>
+        </div>
+      </div>`;
+
+    if (!items.length) return head + welcomeHTML();
+
+    const stats = `
+      <div class="stats-grid">
+        ${statCard('Посмотрено', String(watched.length), 'во всех разделах', 'check', 'is-blue')}
+        ${statCard('В планах', String(planned.length), 'ждёт своего часа', 'bookmark')}
+        ${statCard('Средняя оценка', avg != null ? `${formatAvg(avg)} <small>/ 10</small>` : '—', rated.length ? `по ${rated.length} ${plural(rated.length, 'оценке', 'оценкам', 'оценкам')}` : 'пока нет оценок', 'star', 'is-amber')}
+        ${statCard('Рецензии', String(reviews), reviews ? 'сохранённые впечатления' : 'пока без текста', 'quote')}
+      </div>`;
+
+    const categoryTiles = CATEGORY_ORDER.map((key) => {
+      const category = CATEGORIES[key];
+      const watchedList = categoryItems(key, 'watched');
+      const plannedList = categoryItems(key, 'planned');
+      const categoryAvg = averageRating(watchedList);
+      const meta = `${watchedList.length} посмотрено · ${plannedList.length} в планах${categoryAvg != null ? `<br>Средняя оценка ${formatAvg(categoryAvg)}` : ''}`;
+      return `
+        <button class="cat-tile tint-${key}" type="button" data-nav="${key}">
+          <span class="cat-tile-top">
+            <span class="cat-tile-icon">${icon(category.icon)}</span>
+            <span class="cat-tile-arrow">${icon('chevron-right')}</span>
+          </span>
+          <span>
+            <span class="cat-tile-name">${category.label}</span>
+            <span class="cat-tile-meta">${meta}</span>
+          </span>
+        </button>`;
+    }).join('');
+
+    const recentRows = recent.length
+      ? recent.map((item) => miniRow(item)).join('')
+      : '<div class="panel-empty">Здесь появятся записи, которые вы отметите просмотренными.</div>';
+
+    const maxGenre = genres.length ? genres[0].count : 1;
+    const genreBars = genres.length
+      ? genres.map((genre) => `
+          <div class="genre-bar">
+            <div class="genre-bar-head">
+              <span class="genre-bar-name">${escapeHtml(genre.name)}</span>
+              <span class="genre-bar-count">${genre.count} ${plural(genre.count, 'запись', 'записи', 'записей')}</span>
+            </div>
+            <div class="genre-bar-track"><div class="genre-bar-fill" style="width:${Math.max(6, Math.round(genre.count / maxGenre * 100))}%"></div></div>
+          </div>`).join('')
+      : '<div class="panel-empty">Добавьте жанры к записям — и здесь появится статистика.</div>';
+
+    const upcomingSection = upcoming.length
+      ? `<section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Хочу посмотреть</h2>
+            <span class="section-sub">${upcoming.length < planned.length ? `${upcoming.length} из ${planned.length}` : `${planned.length} ${plural(planned.length, 'запись', 'записи', 'записей')}`}</span>
+          </div>
+          <div class="panel"><div class="mini-list">${upcoming.map((item) => miniRow(item, { planned: true })).join('')}</div></div>
+        </section>`
+      : '';
+
+    return head + stats + `
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Разделы</h2>
+        </div>
+        <div class="cat-grid">${categoryTiles}</div>
+      </section>
+      <section class="overview-columns section">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Недавно просмотрено</span>
+            <span class="panel-hint">${recent.length < watched.length ? `${recent.length} из ${watched.length}` : `${watched.length} ${plural(watched.length, 'запись', 'записи', 'записей')}`}</span>
+          </div>
+          <div class="mini-list">${recentRows}</div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">Любимые жанры</span>
+            <span class="panel-hint">${watched.length ? 'по просмотренному' : 'по коллекции'}</span>
+          </div>
+          <div class="genre-bars">${genreBars}</div>
+        </div>
+      </section>
+      ${upcomingSection}`;
+  }
+
+  /* ============================================================
+     Страница категории
+     ============================================================ */
+
+  function genreChipsHTML(category, options) {
+    if (!options.length) return '';
+    const allActive = state.genre === 'all';
+    const chips = [
+      `<button class="chip${allActive ? ' active' : ''}" type="button" data-action="set-genre" data-genre="all">Все</button>`
+    ];
+    for (const genre of options) {
+      const active = !allActive && norm(genre.name) === norm(state.genre);
+      chips.push(`<button class="chip${active ? ' active' : ''}" type="button" data-action="set-genre" data-genre="${escapeAttr(genre.name)}">${escapeHtml(genre.name)}</button>`);
+    }
+    return `<div class="genre-row" id="genre-row" aria-label="Фильтр по жанру">${chips.join('')}</div>`;
+  }
+
+  function categoryHTML(categoryKey) {
+    const category = CATEGORIES[categoryKey];
+    const watchedList = categoryItems(categoryKey, 'watched');
+    const plannedList = categoryItems(categoryKey, 'planned');
+    const avg = averageRating(watchedList);
+    const genreOptions = getGenreOptions(categoryKey);
+    if (state.genre !== 'all' && !genreOptions.some((genre) => norm(genre.name) === norm(state.genre))) {
+      state.genre = 'all';
+    }
+    if (!getSortOptions().includes(state.sort)) state.sort = defaultSortFor(state.status);
+
+    const subtitleParts = [`Посмотрено: ${watchedList.length}`, `В планах: ${plannedList.length}`];
+    if (avg != null) subtitleParts.push(`Средняя: ${formatAvg(avg)}`);
+
+    const sortOptions = getSortOptions()
+      .map((value) => `<option value="${value}"${state.sort === value ? ' selected' : ''}>${SORT_LABELS[value]}</option>`)
+      .join('');
+
+    return `
+      <div class="page-head">
+        <div class="page-head-main">
+          <div class="page-title-icon tint-${categoryKey}">${icon(category.icon)}</div>
+          <div>
+            <div class="eyebrow">Библиотека</div>
+            <h1 class="page-title">${category.label}</h1>
+            <p class="page-sub">${subtitleParts.join(' · ')}</p>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}">${icon('plus')}Добавить</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="segmented" role="tablist" aria-label="Статус">
+          <button type="button" role="tab" aria-selected="${state.status === 'watched'}" class="${state.status === 'watched' ? 'active' : ''}" data-action="set-status" data-status="watched">Посмотрел <span class="seg-count">${watchedList.length}</span></button>
+          <button type="button" role="tab" aria-selected="${state.status === 'planned'}" class="${state.status === 'planned' ? 'active' : ''}" data-action="set-status" data-status="planned">Хочу посмотреть <span class="seg-count">${plannedList.length}</span></button>
+        </div>
+        <div class="toolbar-spacer"></div>
+        <div class="search-field">
+          ${icon('search')}
+          <input id="search-input" type="search" value="${escapeAttr(state.search)}" placeholder="Поиск по коллекции" autocomplete="off" aria-label="Поиск по коллекции">
+          <button class="search-clear" type="button" data-action="clear-search" aria-label="Очистить поиск"${state.search ? '' : ' hidden'}>${icon('x')}</button>
+        </div>
+        <div class="select-wrap">
+          <select id="sort-select" aria-label="Сортировка">${sortOptions}</select>
+          ${icon('chevron-down')}
+        </div>
+        <button class="icon-btn icon-btn-bordered${state.favoriteOnly ? ' active' : ''}" type="button" data-action="toggle-favorite-filter" aria-label="Только избранное" aria-pressed="${state.favoriteOnly}" title="Только избранное">${icon('heart')}</button>
+        <div class="view-toggle" role="group" aria-label="Вид списка">
+          <button type="button" class="${prefs.view === 'grid' ? 'active' : ''}" data-action="set-view" data-view="grid" aria-label="Сетка" aria-pressed="${prefs.view === 'grid'}">${icon('grid')}</button>
+          <button type="button" class="${prefs.view === 'list' ? 'active' : ''}" data-action="set-view" data-view="list" aria-label="Список" aria-pressed="${prefs.view === 'list'}">${icon('list')}</button>
+        </div>
+      </div>
+
+      ${genreChipsHTML(categoryKey, genreOptions)}
+      <div id="results"></div>`;
+  }
+
+  function emptyStatusHTML(categoryKey) {
+    const category = CATEGORIES[categoryKey];
+    const watched = state.status === 'watched';
+    return `
+      <div class="empty tint-${categoryKey}">
+        <div class="empty-icon">${icon(category.icon)}</div>
+        <h3>${watched ? category.emptyWatched : category.emptyPlanned}</h3>
+        <p>${watched ? category.emptyWatchedText : category.emptyPlannedText}</p>
+        <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}" data-status="${state.status}">${icon('plus')}${category.addLabel}</button>
+      </div>`;
+  }
+
+  function emptySearchHTML() {
+    const favoritesOnly = state.favoriteOnly && !state.search && state.genre === 'all';
+    return `
+      <div class="empty">
+        <div class="empty-icon">${icon(favoritesOnly ? 'heart' : 'search')}</div>
+        <h3>${favoritesOnly ? 'В избранном пока пусто' : 'Ничего не найдено'}</h3>
+        <p>${favoritesOnly ? 'Отмечайте записи сердечком — они появятся здесь.' : 'Попробуйте изменить запрос или сбросить фильтры.'}</p>
+        <button class="btn btn-secondary" type="button" data-action="reset-filters">Показать все</button>
+      </div>`;
+  }
+
+  function renderResults() {
+    const root = $('#results');
+    if (!root || !CATEGORIES[state.view]) return;
+    const categoryKey = state.view;
+    const base = categoryItems(categoryKey, state.status);
+    const list = sortItems(filterItems(base));
+    const clearButton = $('.search-clear');
+    if (clearButton) clearButton.hidden = !state.search;
+
+    if (!list.length) {
+      root.innerHTML = base.length ? emptySearchHTML() : emptyStatusHTML(categoryKey);
+      return;
+    }
+    root.innerHTML = prefs.view === 'list'
+      ? `<div class="items-list">${list.map(listRow).join('')}</div>`
+      : `<div class="items-grid">${list.map(itemCard).join('')}</div>`;
+  }
+
+  /* ============================================================
+     Отрисовка страницы и навигация
+     ============================================================ */
+
+  function updateChrome() {
+    document.title = state.view === 'overview'
+      ? 'Полка — личная коллекция'
+      : `${CATEGORIES[state.view].label} — Полка`;
+
+    $$('.nav-item[data-nav], .bottom-nav-item[data-nav]').forEach((element) => {
+      const active = element.dataset.nav === state.view;
+      element.classList.toggle('active', active);
+      if (active) element.setAttribute('aria-current', 'page');
+      else element.removeAttribute('aria-current');
+    });
+
+    $$('.nav-count').forEach((element) => {
+      const count = categoryItems(element.dataset.count).length;
+      element.textContent = count ? String(count) : '';
+    });
+
+    const note = $('#storage-note');
+    if (note) {
+      const count = items.length;
+      note.textContent = count
+        ? `${count} ${plural(count, 'запись', 'записи', 'записей')} · локально`
+        : 'Всё хранится на этом устройстве';
+    }
+    updateThemeUI();
+  }
+
+  function renderApp() {
+    const page = $('#page');
+    if (!page) return;
+    page.innerHTML = state.view === 'overview' ? overviewHTML() : categoryHTML(state.view);
+    updateChrome();
+    if (state.view !== 'overview') renderResults();
+  }
+
+  function navigate(view) {
+    if (view !== 'overview' && !CATEGORIES[view]) return;
+    if (state.view === 'overview' && view !== 'overview') state.status = 'watched';
+    state.view = view;
+    state.search = '';
+    state.genre = 'all';
+    state.favoriteOnly = false;
+    renderApp();
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  function setStatus(status) {
+    if (!['watched', 'planned'].includes(status) || status === state.status) return;
+    state.status = status;
+    state.genre = 'all';
+    if (!getSortOptions().includes(state.sort)) {
+      state.sort = defaultSortFor(status);
+      persistPrefs();
+    }
+    renderApp();
+    requestAnimationFrame(() => {
+      const button = $(`#page [data-action="set-status"][data-status="${status}"]`);
+      if (button) button.focus({ preventScroll: true });
+    });
+  }
+
+  function setGenre(genre) {
+    state.genre = genre || 'all';
+    $$('#genre-row .chip').forEach((chip) => {
+      const active = state.genre === 'all'
+        ? chip.dataset.genre === 'all'
+        : norm(chip.dataset.genre) === norm(state.genre);
+      chip.classList.toggle('active', active);
+    });
+    renderResults();
+  }
+
+  function setView(view) {
+    if (!['grid', 'list'].includes(view)) return;
+    prefs.view = view;
+    persistPrefs();
+    $$('.view-toggle button').forEach((button) => {
+      const active = button.dataset.view === view;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    renderResults();
+  }
+
+  function toggleFavoriteFilter() {
+    state.favoriteOnly = !state.favoriteOnly;
+    const button = $('[data-action="toggle-favorite-filter"]');
+    if (button) {
+      button.classList.toggle('active', state.favoriteOnly);
+      button.setAttribute('aria-pressed', String(state.favoriteOnly));
+    }
+    renderResults();
+  }
+
+  function clearSearch() {
+    state.search = '';
+    const input = $('#search-input');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    const clear = $('.search-clear');
+    if (clear) clear.hidden = true;
+    renderResults();
+  }
+
+  function resetFilters() {
+    state.search = '';
+    state.genre = 'all';
+    state.favoriteOnly = false;
+    renderApp();
+    const input = $('#search-input');
+    if (input) input.focus();
+  }
+
+  function toggleFavorite(id) {
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    item.favorite = !item.favorite;
+    item.updatedAt = new Date().toISOString();
+    persistItems();
+
+    const label = item.favorite ? 'Убрать из избранного' : 'В избранное';
+    $$('[data-action="toggle-fav"]').forEach((button) => {
+      if (button.dataset.id !== id) return;
+      button.classList.toggle('is-active', item.favorite);
+      button.setAttribute('aria-pressed', String(item.favorite));
+      button.setAttribute('aria-label', label);
+    });
+    $$('[data-action="toggle-detail-fav"]').forEach((button) => {
+      if (button.dataset.id !== id) return;
+      button.classList.toggle('is-active', item.favorite);
+      button.setAttribute('aria-pressed', String(item.favorite));
+      const text = button.querySelector('span');
+      if (text) text.textContent = item.favorite ? 'В избранном' : 'В избранное';
+    });
+    if (state.favoriteOnly && !item.favorite) renderResults();
+  }
+
+  /* ============================================================
+     Обработчики событий
+     ============================================================ */
+
+  function handleClick(event) {
+    if (event.target.classList && event.target.classList.contains('modal-backdrop')) {
+      closeModal();
+      return;
+    }
+
+    const nav = event.target.closest('[data-nav]');
+    if (nav) {
+      navigate(nav.dataset.nav);
+      return;
+    }
+
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+    const id = target.dataset.id;
+
+    switch (action) {
+      case 'add': {
+        const category = target.dataset.cat || (CATEGORIES[state.view] ? state.view : null);
+        const status = target.dataset.status || (CATEGORIES[state.view] ? state.status : 'watched');
+        openFormModal({ category, status });
+        break;
+      }
+      case 'open-item':
+        openItemModal(id);
+        break;
+      case 'toggle-fav':
+        event.stopPropagation();
+        toggleFavorite(id);
+        break;
+      case 'toggle-detail-fav':
+        toggleFavorite(id);
+        break;
+      case 'set-status':
+        setStatus(target.dataset.status);
+        break;
+      case 'set-genre':
+        setGenre(target.dataset.genre);
+        break;
+      case 'set-view':
+        setView(target.dataset.view);
+        break;
+      case 'toggle-favorite-filter':
+        toggleFavoriteFilter();
+        break;
+      case 'clear-search':
+        clearSearch();
+        break;
+      case 'reset-filters':
+        resetFilters();
+        break;
+      case 'toggle-theme':
+        toggleTheme();
+        break;
+      case 'open-settings':
+        openSettingsModal();
+        break;
+      case 'close-modal':
+        closeModal();
+        break;
+      case 'edit-item':
+        openFormModal({ id });
+        break;
+      case 'delete-item':
+        askDelete(id);
+        break;
+      case 'mark-watched':
+        openFormModal({ id, forceWatched: true });
+        break;
+      case 'form-status':
+        setFormStatus(target.dataset.status);
+        break;
+      case 'clear-rating':
+        clearRating();
+        break;
+      case 'confirm-delete':
+        confirmDelete(id);
+        break;
+      case 'confirm-clear':
+        confirmClearAll();
+        break;
+      case 'confirm-import':
+        confirmImport();
+        break;
+      case 'cover-pick':
+        pickCover();
+        break;
+      case 'cover-remove':
+        removeCover();
+        break;
+      case 'theme-choice':
+        setTheme(target.dataset.themeChoice);
+        break;
+      case 'export-data':
+        exportData();
+        break;
+      case 'import-data':
+        $('#import-input').click();
+        break;
+      case 'clear-data':
+        askClearAll();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function handleInput(event) {
+    if (event.target.id === 'search-input') {
+      state.search = event.target.value;
+      const clear = $('.search-clear');
+      if (clear) clear.hidden = !state.search;
+      renderResults();
+      return;
+    }
+    if (event.target.closest('form[data-form="item"]')) {
+      if (event.target.id === 'form-cover') syncCoverPreview();
+      const field = event.target.closest('.field');
+      if (field) field.classList.remove('has-error');
+    }
+  }
+
+  function handleChange(event) {
+    if (event.target.id === 'sort-select') {
+      const value = event.target.value;
+      if (SORT_LABELS[value]) {
+        state.sort = value;
+        persistPrefs();
+        renderResults();
+      }
+      return;
+    }
+    if (event.target.name === 'category' && event.target.closest('form[data-form="item"]')) {
+      updateFormForCategory(event.target.value);
+      return;
+    }
+    if (event.target.name === 'month' && event.target.closest('form[data-form="item"]')) {
+      const year = event.target.closest('form').querySelector('[name="year"]');
+      if (event.target.value && year && !year.value) year.value = String(CURRENT_YEAR);
+      return;
+    }
+    if (event.target.name === 'rating') {
+      updateRatingUI();
+    }
+  }
+
+  function handleSubmit(event) {
+    if (event.target.matches('form[data-form="item"]')) {
+      event.preventDefault();
+      submitItemForm(event.target);
+    }
+  }
+
+  function handleKeydown(event) {
+    if (event.key === 'Tab' && $('#modal-root').firstElementChild) {
+      trapFocus(event);
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if ($('#modal-root').firstElementChild) {
+        event.preventDefault();
+        closeModal();
+      }
+      return;
+    }
+
+    const typing = event.target.matches('input, textarea, select, [contenteditable="true"]');
+    const modalOpen = Boolean($('#modal-root').firstElementChild);
+
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (!modalOpen && CATEGORIES[state.view]) {
+        const input = $('#search-input');
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      }
+      return;
+    }
+
+    if (!typing && !modalOpen && event.key.toLowerCase() === 'n') {
+      event.preventDefault();
+      openFormModal({ category: CATEGORIES[state.view] ? state.view : null, status: state.status });
+      return;
+    }
+
+    if ((event.key === 'Enter' || event.key === ' ') && !typing) {
+      const openTarget = event.target.closest('[data-action="open-item"]');
+      if (openTarget && !event.target.closest('button')) {
+        event.preventDefault();
+        openItemModal(openTarget.dataset.id);
+      }
+    }
+  }
+
+  /* ============================================================
+     Модальные окна: базовое поведение
+     ============================================================ */
+
+  const ACCUSATIVE = { movies: 'фильм', series: 'сериал', anime: 'аниме', books: 'книгу' };
+  let lastFocusedElement = null;
+  let toastTimer = null;
+  let pendingImport = null;
+
+  function openModal(html, options = {}) {
+    const root = $('#modal-root');
+    if (!root) return;
+    const alreadyOpen = Boolean(root.firstElementChild);
+    if (!alreadyOpen) {
+      lastFocusedElement = document.activeElement;
+      const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+      if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+      document.body.classList.add('modal-open');
+    }
+    const size = options.size ? ` ${options.size}` : '';
+    const label = escapeAttr(options.ariaLabel || 'Диалог');
+    root.innerHTML = `
+      <div class="modal-backdrop">
+        <section class="modal${size}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${label}">
+          ${html}
+        </section>
+      </div>`;
+    const modal = root.querySelector('.modal');
+    if (!modal) return;
+    const focusTarget = options.initialFocus ? modal.querySelector(options.initialFocus) : modal.querySelector('[data-autofocus]');
+    (focusTarget || modal).focus({ preventScroll: true });
+  }
+
+  function closeModal() {
+    const root = $('#modal-root');
+    if (!root || !root.firstElementChild) return;
+    root.innerHTML = '';
+    document.body.classList.remove('modal-open');
+    document.body.style.paddingRight = '';
+    const target = lastFocusedElement;
+    lastFocusedElement = null;
+    if (target && document.contains(target)) {
+      requestAnimationFrame(() => {
+        try { target.focus({ preventScroll: true }); } catch (e) {}
+      });
+    }
+  }
+
+  function trapFocus(event) {
+    const modal = $('#modal-root .modal');
+    if (!modal) return;
+    const nodes = $$('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', modal)
+      .filter((element) => element.offsetParent !== null || element === document.activeElement);
+    if (!nodes.length) {
+      event.preventDefault();
+      modal.focus();
+      return;
+    }
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === modal || !modal.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function modalHead(title) {
+    return `
+      <div class="modal-head">
+        <h2 class="modal-title" id="modal-title">${escapeHtml(title)}</h2>
+        <button class="modal-close" type="button" data-action="close-modal" aria-label="Закрыть">${icon('x')}</button>
+      </div>`;
+  }
+
+  function statusLabel(status) {
+    return status === 'watched' ? 'Посмотрел' : 'Хочу посмотреть';
+  }
+
+  /* ============================================================
+     Просмотр записи
+     ============================================================ */
+
+  function openItemModal(id) {
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const category = CATEGORIES[item.category];
+    const cover = coverMarkup(item, 'cover detail-cover');
+    const watched = item.status === 'watched';
+    const rating = item.rating != null
+      ? `<div class="fact"><div class="fact-label">Оценка</div><div class="fact-value">${icon('star')}${item.rating} / 10</div></div>`
+      : `<div class="fact"><div class="fact-label">Оценка</div><div class="fact-value is-muted">Без оценки</div></div>`;
+    const dateFact = watched
+      ? `<div class="fact"><div class="fact-label">Просмотрено</div><div class="fact-value${item.year ? '' : ' is-muted'}">${item.year ? escapeHtml(formatMonthYear(item.month, item.year)) : 'Дата не указана'}</div></div>`
+      : '';
+    const genres = item.genres.length
+      ? `<div class="detail-chips">${item.genres.map((genre) => `<span class="detail-chip">${escapeHtml(genre)}</span>`).join('')}</div>`
+      : '';
+    const author = item.category === 'books' && item.author
+      ? `<div class="detail-author">${escapeHtml(item.author)}</div>`
+      : '';
+    const reviewLabel = watched ? 'Рецензия' : 'Заметка';
+    const review = item.review
+      ? `<div class="review-text">${escapeHtml(item.review)}</div>`
+      : `<div class="review-empty">${watched ? 'Без рецензии' : 'Без заметки'}</div>`;
+    const updated = item.updatedAt && formatFullDate(item.updatedAt) !== formatFullDate(item.createdAt)
+      ? ` · изменено ${formatFullDate(item.updatedAt)}`
+      : '';
+    const facts = watched
+      ? `<div class="detail-facts">${rating}${dateFact}</div>`
+      : '';
+    const favLabel = item.favorite ? 'В избранном' : 'В избранное';
+    const actions = watched
+      ? `<button class="btn btn-primary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>`
+      : `<button class="btn btn-secondary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>
+         <button class="btn btn-primary" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}">${icon('check')}Посмотрел</button>`;
+
+    const html = `
+      ${modalHead(category.singular)}
+      <div class="modal-body">
+        <div class="detail-top">
+          <div class="cover detail-cover" style="${cover.style}">
+            ${cover.inner}
+            <span class="cover-watermark">${icon(category.icon)}</span>
+          </div>
+          <div class="detail-info">
+            <div class="detail-eyebrow tint-${item.category}">${statusLabel(item.status)}</div>
+            <h2 class="detail-title">${escapeHtml(item.title)}</h2>
+            ${author}
+            ${genres}
+            ${facts}
+            <button class="detail-fav${item.favorite ? ' is-active' : ''}" type="button" data-action="toggle-detail-fav" data-id="${escapeAttr(item.id)}" aria-pressed="${item.favorite}">
+              ${icon('heart')}<span>${favLabel}</span>
+            </button>
+          </div>
+        </div>
+        <div class="review-block">
+          <div class="review-label">${icon('quote')}${reviewLabel}</div>
+          ${review}
+        </div>
+        <div class="detail-foot-meta">Добавлено ${formatFullDate(item.createdAt)}${updated}</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost detail-delete" type="button" data-action="delete-item" data-id="${escapeAttr(item.id)}">${icon('trash')}<span>Удалить</span></button>
+        <span class="spacer"></span>
+        ${actions}
+      </div>`;
+    openModal(html, { size: 'modal-lg', ariaLabel: item.title });
+  }
+
+  /* ============================================================
+     Форма добавления и редактирования
+     ============================================================ */
+
+  function genreOptionsHTML(category) {
+    const set = new Set(CATEGORIES[category].genres);
+    items.filter((item) => item.category === category).forEach((item) => {
+      item.genres.forEach((genre) => set.add(genre));
+    });
+    return Array.from(set).map((genre) => `<option value="${escapeAttr(genre)}"></option>`).join('');
+  }
+
+  function formHTML(options) {
+    const { existing, category, status, month, year } = options;
+    const isEdit = Boolean(existing);
+    const formTitle = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
+    const watched = status === 'watched';
+    const titleValue = existing ? existing.title : '';
+    const genresValue = existing ? existing.genres.join(', ') : '';
+    const authorValue = existing ? existing.author : '';
+    const reviewValue = existing ? existing.review : '';
+    const coverValue = existing ? existing.cover : '';
+    const ratingValue = existing ? existing.rating : null;
+    const monthValue = month || '';
+    const yearValue = year || '';
+
+    const categoryOptions = CATEGORY_ORDER.map((key) => `<option value="${key}"${key === category ? ' selected' : ''}>${CATEGORIES[key].label}</option>`).join('');
+    const monthOptions = '<option value="">Месяц</option>' + MONTHS.map((name, index) => `<option value="${index + 1}"${Number(monthValue) === index + 1 ? ' selected' : ''}>${name}</option>`).join('');
+    const ratingDots = Array.from({ length: 10 }, (_, index) => {
+      const value = index + 1;
+      const filled = ratingValue != null && value <= ratingValue;
+      return `<label class="rating-dot${filled ? ' is-filled' : ''}"><input type="radio" name="rating" value="${value}"${ratingValue === value ? ' checked' : ''}><span>${value}</span></label>`;
+    }).join('');
+
+    const reviewLabel = watched ? 'Рецензия' : 'Заметка';
+    const reviewPlaceholder = watched
+      ? 'Что запомнилось? Пара слов о впечатлениях…'
+      : 'Почему хочется посмотреть? Можно оставить заметку…';
+    const genrePlaceholder = `Например, ${CATEGORIES[category].genres[0].toLowerCase()}, ${CATEGORIES[category].genres[1].toLowerCase()}`;
+
+    return `
+      ${modalHead(formTitle)}
+      <div class="modal-body">
+        <form class="form" id="item-form" data-form="item" data-edit="${isEdit}" data-id="${existing ? escapeAttr(existing.id) : ''}" novalidate>
+          <div class="field" id="field-title">
+            <label for="form-title">Название</label>
+            <input class="input" id="form-title" name="title" type="text" maxlength="200" value="${escapeAttr(titleValue)}" placeholder="Например, Интерстеллар" autocomplete="off" data-autofocus aria-required="true">
+            <span class="field-error">Введите название</span>
+          </div>
+
+          <div class="field-row field-row-wide">
+            <div class="field">
+              <label for="form-category">Раздел</label>
+              <div class="select-wrap form-select">
+                <select class="select" id="form-category" name="category">${categoryOptions}</select>
+                ${icon('chevron-down')}
+              </div>
+            </div>
+            <div class="field form-status">
+              <span class="field-label" id="form-status-label">Статус</span>
+              <div class="segmented" role="group" aria-labelledby="form-status-label">
+                <button type="button" data-action="form-status" data-status="watched" class="${watched ? 'active' : ''}" aria-pressed="${watched}">Посмотрел</button>
+                <button type="button" data-action="form-status" data-status="planned" class="${!watched ? 'active' : ''}" aria-pressed="${!watched}">Хочу посмотреть</button>
+              </div>
+              <input type="hidden" name="status" value="${status}">
+            </div>
+          </div>
+
+          <div class="only-watched"${watched ? '' : ' hidden'}>
+            <div class="field">
+              <div class="rating-top">
+                <span class="field-label">Оценка</span>
+                <span class="rating-value" id="rating-value">${ratingValue != null ? `${ratingValue} из 10` : 'Без оценки'}</span>
+              </div>
+              <div class="rating-picker" role="radiogroup" aria-label="Оценка от 1 до 10">${ratingDots}</div>
+              <button type="button" class="rating-clear" data-action="clear-rating">Без оценки</button>
+            </div>
+            <div class="field" id="field-date" style="margin-top:16px">
+              <label for="form-month">Когда посмотрел</label>
+              <div class="date-row">
+                <div class="select-wrap form-select">
+                  <select class="select" id="form-month" name="month" aria-label="Месяц">${monthOptions}</select>
+                  ${icon('chevron-down')}
+                </div>
+                <input class="input input-year" id="form-year" name="year" type="number" min="1900" max="${CURRENT_YEAR}" step="1" value="${yearValue ? escapeAttr(yearValue) : ''}" placeholder="${CURRENT_YEAR}" aria-label="Год" inputmode="numeric">
+              </div>
+              <p class="field-hint">Необязательно. Можно указать только год.</p>
+              <span class="field-error">Укажите год от 1900 до ${CURRENT_YEAR}</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="form-genres">Жанры</label>
+            <input class="input" id="form-genres" name="genres" type="text" list="genre-suggestions" value="${escapeAttr(genresValue)}" placeholder="${escapeAttr(genrePlaceholder)}" autocomplete="off">
+            <datalist id="genre-suggestions">${genreOptionsHTML(category)}</datalist>
+            <p class="field-hint">Необязательно. Несколько жанров — через запятую.</p>
+          </div>
+
+          <div class="field only-books"${category === 'books' ? '' : ' hidden'}>
+            <label for="form-author">Автор</label>
+            <input class="input" id="form-author" name="author" type="text" maxlength="120" value="${escapeAttr(authorValue)}" placeholder="Например, Виктор Гюго" autocomplete="off">
+          </div>
+
+          <div class="field">
+            <label for="form-review" id="form-review-label">${reviewLabel}</label>
+            <textarea class="textarea" id="form-review" name="review" maxlength="5000" placeholder="${escapeAttr(reviewPlaceholder)}">${escapeHtml(reviewValue)}</textarea>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Обложка</span>
+            <div class="cover-field">
+              <div class="cover-preview${coverValue ? ' has-image' : ''}" id="cover-preview">
+                <span class="cover-preview-empty">${icon('image')}</span>
+                ${coverValue ? `<img src="${escapeAttr(coverValue)}" alt="Предпросмотр обложки">` : ''}
+              </div>
+              <div class="cover-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="cover-pick">${icon('image')}Выбрать фото</button>
+                <button type="button" class="btn btn-ghost btn-sm cover-remove" data-action="cover-remove"${coverValue ? '' : ' hidden'}>Убрать</button>
+              </div>
+            </div>
+            <p class="field-hint">Фото с телефона или компьютера. Ссылку на картинку можно вставить в «Дополнительно».</p>
+          </div>
+
+          <details class="form-extra">
+            <summary>${icon('chevron-down')}Дополнительно</summary>
+            <div class="field">
+              <label for="form-cover">Ссылка на обложку</label>
+              <input class="input" id="form-cover" name="cover" type="url" value="${escapeAttr(coverValue)}" placeholder="https://…" autocomplete="off">
+              <p class="field-hint">Необязательно. Без обложки будет аккуратный градиент с первой буквой.</p>
+            </div>
+          </details>
+        </form>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-action="close-modal">Отмена</button>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" type="submit" form="item-form">${icon('check')}Сохранить</button>
+      </div>`;
+  }
+
+  function openFormModal({ id = null, category = null, status = null, forceWatched = false } = {}) {
+    const existing = id ? items.find((item) => item.id === id) : null;
+    if (id && !existing) return;
+    const categoryKey = existing ? existing.category : (CATEGORIES[category] ? category : 'movies');
+    let formStatus = existing ? existing.status : (status === 'planned' ? 'planned' : 'watched');
+    if (forceWatched) formStatus = 'watched';
+
+    let month = existing ? existing.month : (formStatus === 'watched' ? new Date().getMonth() + 1 : null);
+    let year = existing ? existing.year : (formStatus === 'watched' ? CURRENT_YEAR : null);
+    if (forceWatched && existing && !existing.year) {
+      month = new Date().getMonth() + 1;
+      year = CURRENT_YEAR;
+    }
+
+    const formTitle = existing ? `Редактировать ${ACCUSATIVE[categoryKey]}` : CATEGORIES[categoryKey].formTitle;
+    openModal(formHTML({
+      existing,
+      category: categoryKey,
+      status: formStatus,
+      month,
+      year
+    }), {
+      ariaLabel: formTitle,
+      initialFocus: '#form-title'
+    });
+  }
+
+  function setFormStatus(status) {
+    const form = $('#item-form');
+    if (!form || !['watched', 'planned'].includes(status)) return;
+    const hidden = form.querySelector('input[name="status"]');
+    if (hidden) hidden.value = status;
+    $$('.form-status button', form).forEach((button) => {
+      const active = button.dataset.status === status;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    const watchedBlock = form.querySelector('.only-watched');
+    if (watchedBlock) watchedBlock.hidden = status !== 'watched';
+    const reviewLabel = form.querySelector('#form-review-label');
+    if (reviewLabel) reviewLabel.textContent = status === 'watched' ? 'Рецензия' : 'Заметка';
+    const review = form.querySelector('#form-review');
+    if (review) {
+      review.placeholder = status === 'watched'
+        ? 'Что запомнилось? Пара слов о впечатлениях…'
+        : 'Почему хочется посмотреть? Можно оставить заметку…';
+    }
+    if (status === 'watched') {
+      const month = form.querySelector('[name="month"]');
+      const year = form.querySelector('[name="year"]');
+      if (month && !month.value) month.value = String(new Date().getMonth() + 1);
+      if (year && !year.value) year.value = String(CURRENT_YEAR);
+    }
+  }
+
+  function clearRating() {
+    const form = $('#item-form');
+    if (!form) return;
+    $$('input[name="rating"]', form).forEach((input) => { input.checked = false; });
+    updateRatingUI();
+  }
+
+  function updateRatingUI() {
+    const form = $('#item-form');
+    if (!form) return;
+    const checked = form.querySelector('input[name="rating"]:checked');
+    const value = checked ? Number(checked.value) : null;
+    $$('.rating-dot', form).forEach((label) => {
+      const input = label.querySelector('input');
+      const dotValue = Number(input.value);
+      label.classList.toggle('is-filled', value != null && dotValue <= value);
+    });
+    const output = $('#rating-value', form);
+    if (output) output.textContent = value != null ? `${value} из 10` : 'Без оценки';
+  }
+
+  function updateFormForCategory(category) {
+    if (!CATEGORIES[category]) return;
+    const form = $('#item-form');
+    if (!form) return;
+    const isEdit = form.dataset.edit === 'true';
+    const heading = $('#modal-title');
+    if (heading) heading.textContent = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
+    const modal = $('#modal-root .modal');
+    if (modal && heading) modal.setAttribute('aria-label', heading.textContent);
+    const authorField = form.querySelector('.only-books');
+    if (authorField) authorField.hidden = category !== 'books';
+    const datalist = $('#genre-suggestions');
+    if (datalist) datalist.innerHTML = genreOptionsHTML(category);
+    const genreInput = form.querySelector('[name="genres"]');
+    if (genreInput) {
+      const suggestions = CATEGORIES[category].genres;
+      genreInput.placeholder = `Например, ${suggestions[0].toLowerCase()}, ${suggestions[1].toLowerCase()}`;
+    }
+  }
+
+  function submitItemForm(form) {
+    const titleInput = form.querySelector('[name="title"]');
+    const title = String(titleInput.value || '').trim();
+    const titleField = $('#field-title');
+    if (!title) {
+      if (titleField) titleField.classList.add('has-error');
+      titleInput.focus();
+      return;
+    }
+    if (titleField) titleField.classList.remove('has-error');
+
+    const category = form.querySelector('[name="category"]').value;
+    const status = form.querySelector('[name="status"]').value === 'planned' ? 'planned' : 'watched';
+    const ratingInput = form.querySelector('input[name="rating"]:checked');
+    const rating = status === 'watched' && ratingInput ? Number(ratingInput.value) : null;
+
+    let month = null;
+    let year = null;
+    if (status === 'watched') {
+      const monthSelect = form.querySelector('[name="month"]');
+      const yearInput = form.querySelector('[name="year"]');
+      month = Number(monthSelect.value) || null;
+      const yearRaw = String(yearInput.value || '').trim();
+      const yearNumber = yearRaw ? Number(yearRaw) : null;
+      const dateField = $('#field-date');
+      if (yearRaw && (!Number.isInteger(yearNumber) || yearNumber < 1900 || yearNumber > CURRENT_YEAR)) {
+        if (dateField) dateField.classList.add('has-error');
+        yearInput.focus();
+        return;
+      }
+      if (dateField) dateField.classList.remove('has-error');
+      year = yearNumber;
+      if (month && !year) year = CURRENT_YEAR;
+      if (!year) month = null;
+    }
+
+    const coverInput = form.querySelector('[name="cover"]');
+    const coverRaw = String(coverInput.value || '').trim();
+    if (coverRaw && !validCover(coverRaw)) {
+      showToast(/^data:/i.test(coverRaw)
+        ? 'Фото получилось слишком большим — попробуйте другое'
+        : 'Ссылка на обложку должна начинаться с http:// или https://');
+      coverInput.focus();
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existing = form.dataset.id ? items.find((item) => item.id === form.dataset.id) : null;
+    const values = {
+      title,
+      category,
+      status,
+      genres: normalizeGenres(form.querySelector('[name="genres"]').value),
+      rating,
+      month,
+      year,
+      author: category === 'books' ? String(form.querySelector('[name="author"]').value || '').trim().slice(0, 120) : '',
+      review: String(form.querySelector('[name="review"]').value || '').trim().slice(0, 5000),
+      cover: validCover(coverRaw),
+      updatedAt: now
+    };
+
+    if (existing) {
+      Object.assign(existing, values);
+    } else {
+      items.unshift({
+        id: uid(),
+        ...values,
+        favorite: false,
+        createdAt: now
+      });
+    }
+
+    const saved = persistItems();
+    closeModal();
+
+    if (CATEGORIES[state.view] && category !== state.view) {
+      state.view = category;
+      state.search = '';
+      state.genre = 'all';
+      state.favoriteOnly = false;
+    }
+    if (CATEGORIES[state.view]) {
+      state.status = status;
+      state.genre = 'all';
+    }
+    renderApp();
+
+    if (saved) {
+      showToast(existing ? 'Изменения сохранены' : (status === 'planned' ? 'Добавлено в «Хочу посмотреть»' : 'Добавлено в «Посмотрел»'));
+    }
+  }
+
+  /* ============================================================
+     Обложка: фото с устройства
+     ============================================================ */
+
+  const COVER_MAX_SIDE = 720;
+  const COVER_START_QUALITY = 0.78;
+
+  async function decodeImage(blob, objectUrl) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        return await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      } catch (e) { /*fallback*/ }
+    }
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('decode-error'));
+      image.src = objectUrl;
+    });
+  }
+
+  async function compressCover(file) {
+    if (!file) return null;
+    if (!file.type || !file.type.startsWith('image/')) {
+      showToast('Это не похоже на изображение');
+      return null;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Фото слишком большое — выберите файл до 15 МБ');
+      return null;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const bitmap = await decodeImage(file, objectUrl);
+      const width = bitmap.naturalWidth || bitmap.width;
+      const height = bitmap.naturalHeight || bitmap.height;
+      if (!width || !height) throw new Error('bad-size');
+
+      let side = Math.min(COVER_MAX_SIDE, Math.max(width, height));
+      let quality = COVER_START_QUALITY;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const scale = Math.min(1, side / Math.max(width, height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= COVER_DATA_LIMIT || attempt === 5) return dataUrl;
+        side = Math.round(side * 0.8);
+        quality = Math.max(0.5, quality - 0.07);
+      }
+      showToast('Фото получилось слишком большим — попробуйте другое');
+      return null;
+    } catch (e) {
+      showToast('Не удалось обработать это фото. Попробуйте JPEG или PNG.');
+      return null;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function syncCoverPreview() {
+    const preview = $('#cover-preview');
+    const coverInput = $('#form-cover');
+    if (!preview || !coverInput) return;
+    const value = String(coverInput.value || '').trim();
+    const valid = Boolean(value) && Boolean(validCover(value));
+    preview.classList.toggle('has-image', valid);
+
+    let image = preview.querySelector('img');
+    if (valid) {
+      if (image) {
+        if (image.getAttribute('src') !== value) image.src = value;
+      } else {
+        preview.insertAdjacentHTML('beforeend', `<img src="${escapeAttr(value)}" alt="Предпросмотр обложки">`);
+        image = preview.querySelector('img');
+      }
+      image.onerror = () => {
+        preview.classList.remove('has-image');
+        if (image) image.remove();
+      };
+    } else if (image) {
+      image.remove();
+    }
+
+    const removeButton = $('.cover-remove');
+    if (removeButton) removeButton.hidden = !valid;
+  }
+
+  function pickCover() {
+    const input = $('#cover-input');
+    if (input) input.click();
+  }
+
+  function removeCover() {
+    const coverInput = $('#form-cover');
+    if (!coverInput) return;
+    coverInput.value = '';
+    coverInput.dispatchEvent(new Event('input', { bubbles: true }));
+    syncCoverPreview();
+  }
+
+  async function handleCoverFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const dataUrl = await compressCover(file);
+    if (!dataUrl) return;
+    const coverInput = $('#form-cover');
+    if (!coverInput || !document.contains(coverInput)) return;
+    coverInput.value = dataUrl;
+    coverInput.dispatchEvent(new Event('input', { bubbles: true }));
+    syncCoverPreview();
+    showToast('Обложка добавлена');
+  }
+
+  /* ============================================================
+     Удаление и очистка
+     ============================================================ */
+
+  function truncate(text, max = 52) {
+    const value = String(text ?? '');
+    return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
+  }
+
+  function askDelete(id) {
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const html = `
+      ${modalHead('Удаление')}
+      <div class="modal-body">
+        <div class="confirm">
+          <div class="confirm-icon">${icon('alert')}</div>
+          <h2>Удалить «${escapeHtml(truncate(item.title, 64))}»?</h2>
+          <p>Запись исчезнет из коллекции. Сразу после удаления действие можно будет отменить.</p>
+          <div class="confirm-actions">
+            <button class="btn btn-secondary" type="button" data-action="close-modal" data-autofocus>Отмена</button>
+            <button class="btn btn-danger" type="button" data-action="confirm-delete" data-id="${escapeAttr(item.id)}">Удалить</button>
+          </div>
+        </div>
+      </div>`;
+    openModal(html, { size: 'modal-sm', ariaLabel: 'Удалить запись' });
+  }
+
+  function confirmDelete(id) {
+    const index = items.findIndex((entry) => entry.id === id);
+    if (index < 0) return;
+    const removed = items[index];
+    items.splice(index, 1);
+    const saved = persistItems();
+    closeModal();
+    renderApp();
+    if (!saved) return;
+    showToast(`«${truncate(removed.title, 46)}» удалено`, 'Отменить', () => {
+      items.splice(Math.min(index, items.length), 0, removed);
+      persistItems();
+      renderApp();
+      showToast('Запись восстановлена');
+    });
+  }
+
+  function askClearAll() {
+    if (!items.length) {
+      showToast('Коллекция уже пуста');
+      return;
+    }
+    const html = `
+      ${modalHead('Очистка')}
+      <div class="modal-body">
+        <div class="confirm">
+          <div class="confirm-icon">${icon('trash')}</div>
+          <h2>Очистить коллекцию?</h2>
+          <p>Будут удалены все записи (${items.length}). Сразу после очистки действие можно будет отменить.</p>
+          <div class="confirm-actions">
+            <button class="btn btn-secondary" type="button" data-action="close-modal" data-autofocus>Отмена</button>
+            <button class="btn btn-danger" type="button" data-action="confirm-clear">Очистить</button>
+          </div>
+        </div>
+      </div>`;
+    openModal(html, { size: 'modal-sm', ariaLabel: 'Очистить коллекцию' });
+  }
+
+  function confirmClearAll() {
+    const snapshot = items.slice();
+    items = [];
+    const saved = persistItems();
+    closeModal();
+    renderApp();
+    if (!saved) return;
+    showToast('Коллекция очищена', 'Отменить', () => {
+      items = snapshot;
+      persistItems();
+      renderApp();
+      showToast('Коллекция восстановлена');
+    });
+  }
+
+  /* ============================================================
+     Настройки, импорт и экспорт
+     ============================================================ */
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} Б`;
+    const kb = bytes / 1024;
+    return `${kb.toFixed(kb < 10 ? 1 : 0).replace('.', ',')} КБ`;
+  }
+
+  function openSettingsModal() {
+    const count = items.length;
+    let size = '0 Б';
+    try {
+      size = formatBytes(new Blob([JSON.stringify(items)]).size);
+    } catch (e) {}
+
+    const themeButtons = [
+      ['system', 'Системная', 'monitor'],
+      ['light', 'Светлая', 'sun'],
+      ['dark', 'Тёмная', 'moon']
+    ].map(([value, label, iconName]) => {
+      const active = prefs.theme === value;
+      return `<button type="button" class="${active ? 'active' : ''}" data-action="theme-choice" data-theme-choice="${value}" aria-pressed="${active}">${icon(iconName)}${label}</button>`;
+    }).join('');
+
+    const html = `
+      ${modalHead('Настройки')}
+      <div class="modal-body">
+        <div class="settings-section">
+          <div class="settings-title">Оформление</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-icon">${icon('sun')}</span>
+              <div class="settings-row-main">
+                <div class="settings-row-title">Тема</div>
+                <div class="settings-row-sub">Светлая, тёмная или как в системе</div>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div class="segmented theme-seg" role="group" aria-label="Тема оформления">${themeButtons}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-title">Данные</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-icon">${icon('download')}</span>
+              <div class="settings-row-main">
+                <div class="settings-row-title">Экспорт коллекции</div>
+                <div class="settings-row-sub">Скачать резервную копию в JSON</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="export-data">Экспорт</button>
+            </div>
+            <div class="settings-row">
+              <span class="settings-row-icon">${icon('upload')}</span>
+              <div class="settings-row-main">
+                <div class="settings-row-title">Импорт коллекции</div>
+                <div class="settings-row-sub">Заменить данные из файла</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-action="import-data">Импорт</button>
+            </div>
+            <div class="settings-row settings-danger">
+              <span class="settings-row-icon">${icon('trash')}</span>
+              <div class="settings-row-main">
+                <div class="settings-row-title">Очистить коллекцию</div>
+                <div class="settings-row-sub">Удалить все записи</div>
+              </div>
+              <button class="btn btn-danger-soft btn-sm" type="button" data-action="clear-data"${count ? '' : ' disabled'}>Очистить</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-about">
+          Полка · ${count} ${plural(count, 'запись', 'записи', 'записей')} · ${size}<br>
+          Данные хранятся только в этом браузере.
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span class="spacer"></span>
+        <button class="btn btn-primary" type="button" data-action="close-modal">Готово</button>
+      </div>`;
+    openModal(html, { ariaLabel: 'Настройки' });
+  }
+
+  function exportData() {
+    try {
+      const payload = {
+        app: 'polka',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        items
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `polka-backup-${date}.json`;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      showToast('Резервная копия скачана');
+    } catch (e) {
+      showToast('Не удалось создать файл экспорта');
+    }
+  }
+
+  async function handleImportFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      showToast('Файл слишком большой — максимум 8 МБ');
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+      if (!list) throw new Error('bad-format');
+      const seen = new Set();
+      const imported = list.map(sanitizeItem).filter(Boolean).map((item) => {
+        if (seen.has(item.id)) item.id = uid();
+        seen.add(item.id);
+        return item;
+      });
+      if (!imported.length) throw new Error('empty');
+      pendingImport = imported;
+
+      const html = `
+        ${modalHead('Импорт')}
+        <div class="modal-body">
+          <div class="confirm">
+            <div class="confirm-icon">${icon('upload')}</div>
+            <h2>Импортировать ${imported.length} ${plural(imported.length, 'запись', 'записи', 'записей')}?</h2>
+            <p>Текущая коллекция (${items.length} ${plural(items.length, 'запись', 'записи', 'записей')}) будет заменена. Это действие нельзя отменить.</p>
+            <div class="confirm-actions">
+              <button class="btn btn-secondary" type="button" data-action="close-modal" data-autofocus>Отмена</button>
+              <button class="btn btn-primary" type="button" data-action="confirm-import">Импортировать</button>
+            </div>
+          </div>
+        </div>`;
+      openModal(html, { size: 'modal-sm', ariaLabel: 'Импорт коллекции' });
+    } catch (e) {
+      showToast('Не удалось прочитать файл. Нужен JSON, созданный в «Полке».');
+    }
+  }
+
+  function confirmImport() {
+    if (!pendingImport || !pendingImport.length) return;
+    const imported = pendingImport;
+    pendingImport = null;
+    items = imported;
+    const saved = persistItems();
+    state.view = 'overview';
+    state.status = 'watched';
+    state.search = '';
+    state.genre = 'all';
+    state.favoriteOnly = false;
+    closeModal();
+    renderApp();
+    if (saved) showToast(`Импортировано ${items.length} ${plural(items.length, 'запись', 'записи', 'записей')}`);
+  }
+
+  /* ============================================================
+     Тост
+     ============================================================ */
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    const root = $('#toast-root');
+    if (root) root.innerHTML = '';
+  }
+
+  function showToast(message, actionLabel = '', action = null, duration = 5200) {
+    const root = $('#toast-root');
+    if (!root) return;
+    clearTimeout(toastTimer);
+    root.innerHTML = `
+      <div class="toast">
+        <span class="toast-message">${escapeHtml(message)}</span>
+        ${actionLabel ? `<button class="toast-action" type="button">${escapeHtml(actionLabel)}</button>` : ''}
+      </div>`;
+    const button = root.querySelector('.toast-action');
+    if (button) {
+      button.addEventListener('click', () => {
+        hideToast();
+        if (typeof action === 'function') action();
+      });
+    }
+    toastTimer = setTimeout(hideToast, duration);
+  }
+
+  /* ============================================================
+     Запуск
+     ============================================================ */
+
+  function init() {
+    items = loadItems();
+    prefs = loadPrefs();
+    applyTheme();
+
+    document.addEventListener('click', handleClick);
+    document.addEventListener('input', handleInput);
+    document.addEventListener('change', handleChange);
+    document.addEventListener('submit', handleSubmit);
+    document.addEventListener('keydown', handleKeydown);
+
+    const importInput = $('#import-input');
+    if (importInput) importInput.addEventListener('change', handleImportFile);
+
+    const coverInput = $('#cover-input');
+    if (coverInput) coverInput.addEventListener('change', handleCoverFile);
+
+    document.addEventListener('error', (event) => {
+      const target = event.target;
+      if (target && target.matches && target.matches('img.cover-img')) target.remove();
+    }, true);
+
+    renderApp();
+  }
+
+  init();
+
+})();
