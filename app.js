@@ -3650,6 +3650,24 @@
 
     renderApp();
     autoSyncOnStart();
+
+    /* Обновление PWA: когда новый service worker перехватывает управление,
+       страница автоматически перезагружается на свежую версию. */
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        try { sessionStorage.setItem('polka.updated', '1'); } catch (e) { /* noop */ }
+        window.location.reload();
+      });
+    }
+    try {
+      if (sessionStorage.getItem('polka.updated') === '1') {
+        sessionStorage.removeItem('polka.updated');
+        showToast('Приложение обновлено');
+      }
+    } catch (e) { /* noop */ }
   }
 
   init();
