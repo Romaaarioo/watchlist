@@ -1151,9 +1151,36 @@
       root.innerHTML = base.length ? emptySearchHTML() : emptyStatusHTML(categoryKey);
       return;
     }
+    if (state.status === 'watched' && activeSort() === 'watched') {
+      root.innerHTML = groupedByYearHTML(list);
+      return;
+    }
     root.innerHTML = prefs.view === 'list'
       ? `<div class="items-list">${list.map(listRow).join('')}</div>`
       : `<div class="items-grid">${list.map(itemCard).join('')}</div>`;
+  }
+
+  /* Группировка по годам: заголовок года, под ним записи за этот год.
+     Список уже отсортирован «свежие сверху», поэтому годы идут по убыванию. */
+  function groupedByYearHTML(list) {
+    const groups = new Map();
+    for (const item of list) {
+      const key = item.year ? String(item.year) : 'none';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+    return Array.from(groups.entries()).map(([year, items]) => {
+      const title = year === 'none' ? 'Без даты' : year;
+      const count = `${items.length} ${plural(items.length, 'запись', 'записи', 'записей')}`;
+      const body = prefs.view === 'list'
+        ? `<div class="items-list">${items.map(listRow).join('')}</div>`
+        : `<div class="items-grid">${items.map(itemCard).join('')}</div>`;
+      return `
+        <section class="year-group" aria-label="${escapeAttr(title)}">
+          <h2 class="year-group-title">${escapeHtml(title)}<span class="year-count">${count}</span></h2>
+          ${body}
+        </section>`;
+    }).join('');
   }
 
   /* ============================================================
