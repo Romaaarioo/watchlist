@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   'use strict';
 
   /* ============================================================
@@ -1462,6 +1462,9 @@
         connectSync(tokenInput ? tokenInput.value : '');
         break;
       }
+      case 'sync-test':
+        testGitHubConnection();
+        break;
       case 'sync-pull':
         syncPull(true);
         break;
@@ -3190,6 +3193,9 @@
           <button class="btn btn-secondary btn-sm" type="button" data-action="sync-connect">Подключить</button>
         </div>
         <div class="settings-row">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="sync-test">Проверить связь с GitHub</button>
+        </div>
+        <div class="settings-row">
           <div class="settings-row-main">
             <a class="sync-link" href="https://github.com/settings/tokens/new?description=%D0%9F%D0%BE%D0%BB%D0%BA%D0%B0%20sync&scopes=gist" target="_blank" rel="noopener">Создать классический токен с правом «gist» ↗</a>
             <div class="settings-row-sub">Токен хранится только на этом устройстве. Коллекция — в тайном гисте вашего аккаунта.</div>
@@ -3454,7 +3460,7 @@
       return;
     }
     if (/^github_pat_/i.test(token)) {
-      showToast('Это fine-grained токен (github_pat_…). Нужен классический: GitHub → Settings → Developer settings → Tokens (classic) → Generate new token (classic), галочка «gist».', 10000);
+      showToast('Это fine-grained токен (github_pat_…). Нужен классический: GitHub → Settings → Developer settings → Tokens (classic) → Generate new token (classic), галочка «gist».', '', null, 10000);
       return;
     }
     saveSync({ token, gistId: '', auto: true, lastSyncAt: null, lastLocalChangeAt: null });
@@ -3507,7 +3513,7 @@
       } else {
         message = 'Не удалось связаться с api.github.com. Проверьте соединение (или VPN) и что токен классический (ghp_…) с правом «gist».';
       }
-      showToast(message, 10000);
+      showToast(message, '', null, 10000);
     }
     if (document.querySelector('.modal')) openSettingsModal();
   }
@@ -3515,6 +3521,24 @@
   function disconnectSync() {
     saveSync(null);
     showToast('Синхронизация отключена. Данные остались на устройстве.');
+    if (document.querySelector('.modal')) openSettingsModal();
+  }
+
+  async function testGitHubConnection() {
+    showToast('Проверяю связь с GitHub…');
+    try {
+      const options = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(8000), cache: 'no-store' }
+        : { cache: 'no-store' };
+      const response = await fetch('https://api.github.com/zen', options);
+      if (response.ok) {
+        showToast('Связь с GitHub есть ✓ Значит, проблема в токене: он должен быть классическим (ghp_…) с галочкой «gist».', '', null, 9000);
+      } else {
+        showToast(`GitHub отвечает ошибкой ${response.status}. Попробуйте позже или через другой VPN-сервер.`, 9000);
+      }
+    } catch (e) {
+      showToast('api.github.com недоступен из вашей сети. Попробуйте другой Wi-Fi, мобильный интернет или другой VPN.', '', null, 10000);
+    }
     if (document.querySelector('.modal')) openSettingsModal();
   }
 
