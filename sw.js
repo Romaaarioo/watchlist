@@ -1,6 +1,6 @@
 /* Полка — service worker: офлайн-режим и быстрые повторные загрузки. */
 
-const CACHE_NAME = 'polka-shell-v5';
+const CACHE_NAME = 'polka-shell-v6';
 const SHELL = [
   './',
   './index.html',
@@ -61,7 +61,8 @@ self.addEventListener('fetch', (event) => {
      параллельно обновляем его из сети. */
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(request);
+      const cached = await cache.match(request)
+        || await cache.match(request, { ignoreSearch: true });
       const network = fetch(request)
         .then((response) => {
           if (response && response.ok) cache.put(request, response.clone());
