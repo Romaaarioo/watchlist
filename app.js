@@ -3448,9 +3448,13 @@
   }
 
   async function connectSync(tokenRaw) {
-    const token = String(tokenRaw || '').trim();
+    const token = String(tokenRaw || '').replace(/[\s«»"'`]+/g, '').trim();
     if (token.length < 20) {
       showToast('Вставьте токен GitHub с доступом к gist');
+      return;
+    }
+    if (/^github_pat_/i.test(token)) {
+      showToast('Это fine-grained токен (github_pat_…). Нужен классический: GitHub → Settings → Developer settings → Tokens (classic) → Generate new token (classic), галочка «gist».', 10000);
       return;
     }
     saveSync({ token, gistId: '', auto: true, lastSyncAt: null, lastLocalChangeAt: null });
@@ -3490,7 +3494,20 @@
       }
     } catch (e) {
       saveSync(null);
-      showToast('Не удалось подключиться. Проверьте соединение и токен (нужен классический токен с правом «gist»).');
+      const status = e && e.status;
+      let message;
+      if (status === 401) {
+        message = 'GitHub отклонил токен: он недействителен или устарел. Создайте новый классический токен с галочкой «gist».';
+      } else if (status === 403) {
+        message = 'У токена нет права «gist». Создайте классический токен и отметьте галочку gist.';
+      } else if (status) {
+        message = `GitHub ответил ошибкой ${status}. Попробуйте ещё раз или создайте новый токен.`;
+      } else if (navigator.onLine === false) {
+        message = 'Нет подключения к интернету. Включите сеть и попробуйте снова.';
+      } else {
+        message = 'Не удалось связаться с api.github.com. Проверьте соединение (или VPN) и что токен классический (ghp_…) с правом «gist».';
+      }
+      showToast(message, 10000);
     }
     if (document.querySelector('.modal')) openSettingsModal();
   }
