@@ -510,15 +510,12 @@
   }
 
   function watchedKey(item) {
-    return item.year ? item.year * 12 + (item.month || 1) : Infinity;
+    /* Без даты — в самый конец списка (при обратной сортировке ключ должен быть наименьшим) */
+    return item.year ? item.year * 12 + (item.month || 1) : -Infinity;
   }
 
   function compareNewest(a, b) {
     return new Date(b.createdAt) - new Date(a.createdAt) || a.title.localeCompare(b.title, 'ru');
-  }
-
-  function compareOldest(a, b) {
-    return new Date(a.createdAt) - new Date(b.createdAt) || a.title.localeCompare(b.title, 'ru');
   }
 
   function activeSort() {
@@ -531,13 +528,13 @@
     if (sort === 'rating') {
       result.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || compareNewest(a, b));
     } else if (sort === 'watched') {
-      /* В «Посмотрел» — хронология: сверху более ранние просмотры, снизу поздние.
-         Записи без даты — в конце, чтобы не мешать хронологии. */
+      /* В «Посмотрел» — последние просмотры сверху, старые снизу.
+         Записи без даты — в самом конце. */
       result.sort((a, b) => {
         const aKey = watchedKey(a);
         const bKey = watchedKey(b);
-        if (aKey === bKey) return compareOldest(a, b);
-        return aKey < bKey ? -1 : 1;
+        if (aKey === bKey) return compareNewest(a, b);
+        return aKey > bKey ? -1 : 1;
       });
     } else if (sort === 'title') {
       result.sort((a, b) => a.title.localeCompare(b.title, 'ru', { sensitivity: 'base', numeric: true }));
