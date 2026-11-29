@@ -1,6 +1,6 @@
 /* Полка — service worker: офлайн-режим и быстрые повторные загрузки. */
 
-const CACHE_NAME = 'polka-shell-v9';
+const CACHE_NAME = 'polka-shell-v10';
 const SHELL = [
   './',
   './index.html',

@@ -3179,7 +3179,7 @@
 
   function settingsSyncBlock() {
     const sync = loadSync();
-    if (!sync) {
+    if (!sync || !sync.gistId) {
       return `
         <div class="settings-row">
           <span class="settings-row-icon">${icon('cloud')}</span>
@@ -3300,7 +3300,7 @@
 
         <div class="app-about">
           Полка · ${count} ${plural(count, 'запись', 'записи', 'записей')} · ${size}<br>
-          ${loadSync() ? 'Синхронизация с GitHub включена.' : 'Данные хранятся только в этом браузере.'}
+          ${(loadSync()?.gistId) ? 'Синхронизация с GitHub включена.' : 'Данные хранятся только в этом браузере.'}
         </div>
       </div>
       <div class="modal-foot">
@@ -3405,10 +3405,10 @@
   function loadSync() {
     try {
       const raw = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
-      if (!raw || typeof raw !== 'object' || !raw.token || !raw.gistId) return null;
+      if (!raw || typeof raw !== 'object' || !raw.token) return null;
       return {
         token: String(raw.token),
-        gistId: String(raw.gistId),
+        gistId: raw.gistId ? String(raw.gistId) : '',
         auto: raw.auto !== false,
         lastSyncAt: raw.lastSyncAt || null,
         lastLocalChangeAt: raw.lastLocalChangeAt || null
@@ -3427,13 +3427,18 @@
 
   async function ghApi(path, options = {}) {
     const sync = loadSync();
+    if (!sync || !sync.token) {
+      const error = new Error('not-connected');
+      throw error;
+    }
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${sync.token}`
+    };
+    if (options.body) headers['Content-Type'] = 'application/json';
     const response = await fetch(`https://api.github.com${path}`, {
       method: options.method || 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${sync.token}`,
-        'Content-Type': 'application/json'
-      },
+      headers,
       body: options.body ? JSON.stringify(options.body) : undefined
     });
     if (!response.ok) {
@@ -3454,9 +3459,13 @@
   }
 
   async function connectSync(tokenRaw) {
-    const token = String(tokenRaw || '').replace(/[\s«»"'`]+/g, '').trim();
+    /* Токены GitHub состоят только из латиницы, цифр и «_».
+       Всё остальное — невидимые символы или мусор от копирования. */
+    const cleaned = String(tokenRaw || '').replace(/[^A-Za-z0-9_]/g, '');
+    const hadJunk = cleaned !== String(tokenRaw || '').trim();
+    const token = cleaned;
     if (token.length < 20) {
-      showToast('Вставьте токен GitHub с доступом к gist');
+      showToast('Вставьте токен GitHub с доступом к gist (начинается с ghp_)');
       return;
     }
     if (/^github_pat_/i.test(token)) {
@@ -3464,6 +3473,7 @@
       return;
     }
     saveSync({ token, gistId: '', auto: true, lastSyncAt: null, lastLocalChangeAt: null });
+    if (hadJunk) showToast('Из токена убраны посторонние символы — пробую подключиться…');
     try {
       const user = await ghApi('/user');
       const gists = await ghApi('/gists?per_page=100');
@@ -3501,8 +3511,11 @@
     } catch (e) {
       saveSync(null);
       const status = e && e.status;
+      const errorText = String(e || '');
       let message;
-      if (status === 401) {
+      if (/invalid|header|failed to construct/i.test(errorText) && !status) {
+        message = 'Токен скопировался с посторонними символами, и браузер не смог отправить запрос. Вставьте только сам ключ ghp_… (лучше набрать заново или скопировать с сайта GitHub).';
+      } else if (status === 401) {
         message = 'GitHub отклонил токен: он недействителен или устарел. Создайте новый классический токен с галочкой «gist».';
       } else if (status === 403) {
         message = 'У токена нет права «gist». Создайте классический токен и отметьте галочку gist.';
@@ -3511,11 +3524,42 @@
       } else if (navigator.onLine === false) {
         message = 'Нет подключения к интернету. Включите сеть и попробуйте снова.';
       } else {
-        message = 'Не удалось связаться с api.github.com. Проверьте соединение (или VPN) и что токен классический (ghp_…) с правом «gist».';
+        const stage = await diagnoseGitHubAuth();
+        if (stage === 'network') {
+          message = 'api.github.com недоступен из вашей сети. Попробуйте другой Wi-Fi, мобильный интернет или другой VPN.';
+        } else if (stage === 'auth') {
+          message = 'Связь с GitHub есть, но сеть пропускает только простые запросы — запросы с токеном блокируются (такое бывает с фильтрами провайдера). Помогает другой VPN-сервер или мобильный интернет.';
+        } else {
+          message = 'Связь с GitHub есть, но запрос с вашим токеном не проходит. Обычно это лишние символы в токене — вставьте его заново. Если повторится, попробуйте ещё раз через минуту.';
+        }
       }
       showToast(message, '', null, 10000);
     }
     if (document.querySelector('.modal')) openSettingsModal();
+  }
+
+  /* Диагностика: 1) простой запрос без токена; 2) запрос с заголовком
+     Authorization (вызывает CORS-preflight) — так видно, что именно блокируется. */
+  async function diagnoseGitHubAuth() {
+    const timeoutOption = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(7000) }
+      : {};
+    try {
+      const simple = await fetch('https://api.github.com/zen', { cache: 'no-store', ...timeoutOption });
+      if (!simple.ok) return 'network';
+    } catch (e) {
+      return 'network';
+    }
+    try {
+      await fetch('https://api.github.com/user', {
+        cache: 'no-store',
+        headers: { Authorization: 'Bearer ghp_diagcheck0123456789' },
+        ...timeoutOption
+      });
+      return 'ok';
+    } catch (e) {
+      return 'auth';
+    }
   }
 
   function disconnectSync() {
