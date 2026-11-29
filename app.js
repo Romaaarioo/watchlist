@@ -3463,13 +3463,20 @@
        Всё остальное — невидимые символы или мусор от копирования. */
     const cleaned = String(tokenRaw || '').replace(/[^A-Za-z0-9_]/g, '');
     const hadJunk = cleaned !== String(tokenRaw || '').trim();
-    const token = cleaned;
+    /* Классические токены: ghp_/gho_/ghu_/ghs_ + 36 символов (всего 40),
+       старые токены — 40 латинских символов без префикса. */
+    const token = cleaned.replace(/^(bearer|token)/i, '');
     if (token.length < 20) {
       showToast('Вставьте токен GitHub с доступом к gist (начинается с ghp_)');
       return;
     }
     if (/^github_pat_/i.test(token)) {
       showToast('Это fine-grained токен (github_pat_…). Нужен классический: GitHub → Settings → Developer settings → Tokens (classic) → Generate new token (classic), галочка «gist».', '', null, 10000);
+      return;
+    }
+    const formatOk = /^gh[pousr]_[A-Za-z0-9]{36}$/.test(token) || /^[A-Za-z0-9]{40}$/.test(token);
+    if (!formatOk) {
+      showToast('Токен выглядит неполным: у классического токена 40 символов (ghp_ + 36). Откройте страницу токена на GitHub, нажмите значок копирования рядом с ключом и вставьте сюда целиком.', '', null, 12000);
       return;
     }
     saveSync({ token, gistId: '', auto: true, lastSyncAt: null, lastLocalChangeAt: null });
@@ -3516,7 +3523,7 @@
       if (/invalid|header|failed to construct/i.test(errorText) && !status) {
         message = 'Токен скопировался с посторонними символами, и браузер не смог отправить запрос. Вставьте только сам ключ ghp_… (лучше набрать заново или скопировать с сайта GitHub).';
       } else if (status === 401) {
-        message = 'GitHub отклонил токен: он недействителен или устарел. Создайте новый классический токен с галочкой «gist».';
+        message = 'GitHub отклонил токен. Причины: токен пересоздан (кнопка Regenerate отзывает старый), скопирован не полностью или отозван. Создайте новый классический токен с галочкой «gist» и вставьте его заново.';
       } else if (status === 403) {
         message = 'У токена нет права «gist». Создайте классический токен и отметьте галочку gist.';
       } else if (status) {
