@@ -1,7 +1,7 @@
 {
   "name": "Полка — личная коллекция",
   "short_name": "Полка",
-  "description": "Фильмы, сериалы, аниме и книги: что уже посмотрел и что хочется.",
+  "description": "Фильмы, сериалы, мультфильмы, аниме и книги: что уже посмотрел и что хочется.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
@@ -13,6 +13,18 @@
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

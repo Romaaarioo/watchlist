@@ -5,7 +5,7 @@
      Константы
      ============================================================ */
 
-  const CATEGORY_ORDER = ['movies', 'series', 'anime', 'books'];
+  const CATEGORY_ORDER = ['movies', 'series', 'cartoons', 'anime', 'books'];
   const STATUS_ORDER = ['watched', 'current', 'planned'];
 
   const CATEGORIES = {
@@ -21,7 +21,8 @@
       emptyPlannedText: 'Добавьте фильмы, которые хотите посмотреть, — они будут ждать вас здесь.',
       emptyCurrent: 'Пока нет фильмов в работе',
       emptyCurrentText: 'Здесь будут фильмы, которые вы смотрите прямо сейчас. Отметите просмотренными — они перейдут в «Посмотрел».',
-      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Боевик', 'Мелодрама', 'Детектив', 'Ужасы', 'Приключения', 'Анимация', 'Криминал', 'Биография']
+      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Боевик', 'Мелодрама', 'Детектив', 'Ужасы', 'Приключения', 'Анимация', 'Криминал', 'Биография'],
+      defaultKind: 'movie'
     },
     series: {
       label: 'Сериалы',
@@ -35,7 +36,24 @@
       emptyPlannedText: 'Добавьте сериалы, которые хотите посмотреть, — они будут ждать вас здесь.',
       emptyCurrent: 'Пока нет сериалов в работе',
       emptyCurrentText: 'Здесь будут сериалы, которые вы смотрите прямо сейчас. Отметите просмотренными — они перейдут в «Посмотрел».',
-      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Детектив', 'Криминал', 'Мелодрама', 'Документальный', 'Фэнтези', 'Исторический']
+      genres: ['Драма', 'Комедия', 'Триллер', 'Фантастика', 'Детектив', 'Криминал', 'Мелодрама', 'Документальный', 'Фэнтези', 'Исторический'],
+      defaultKind: 'series'
+    },
+    cartoons: {
+      label: 'Мульты',
+      singular: 'Мультфильм',
+      icon: 'cartoon',
+      addLabel: 'Добавить мультфильм',
+      formTitle: 'Новый мультфильм',
+      emptyWatched: 'Пока нет просмотренных мультов',
+      emptyPlanned: 'Пока нет мультов в планах',
+      emptyWatchedText: 'Здесь появятся мультфильмы и мультсериалы, которые вы уже посмотрели.',
+      emptyPlannedText: 'Добавьте мульты, которые хотите посмотреть, — они будут ждать вас здесь.',
+      emptyCurrent: 'Пока нет мультов в работе',
+      emptyCurrentText: 'Здесь будут мульты, которые вы смотрите прямо сейчас. Отметите просмотренными — они перейдут в «Посмотрел».',
+      genres: ['Анимация', 'Приключения', 'Комедия', 'Семейный', 'Фэнтези', 'Драма', 'Детектив', 'Фантастика', 'Музыкальный', 'Для детей'],
+      supportsKind: true,
+      defaultKind: 'movie'
     },
     anime: {
       label: 'Аниме',
@@ -49,7 +67,9 @@
       emptyPlannedText: 'Добавьте аниме, которые хотите посмотреть, — они будут ждать вас здесь.',
       emptyCurrent: 'Пока нет аниме в работе',
       emptyCurrentText: 'Здесь будет аниме, которое вы смотрите прямо сейчас. Отметите просмотренными — оно перейдёт в «Посмотрел».',
-      genres: ['Сёнэн', 'Сёдзё', 'Исэкай', 'Романтика', 'Фэнтези', 'Комедия', 'Драма', 'Триллер', 'Слайс-оф-лайф', 'Меха', 'Спорт', 'Приключения']
+      genres: ['Сёнэн', 'Сёдзё', 'Исэкай', 'Романтика', 'Фэнтези', 'Комедия', 'Драма', 'Триллер', 'Слайс-оф-лайф', 'Меха', 'Спорт', 'Приключения'],
+      supportsKind: true,
+      defaultKind: 'series'
     },
     books: {
       label: 'Книги',
@@ -75,7 +95,8 @@
     watched: 'По дате просмотра',
     title: 'По названию'
   };
-  const HUE = { movies: 236, series: 278, anime: 342, books: 26 };
+  const HUE = { movies: 236, series: 278, cartoons: 174, anime: 342, books: 26 };
+  const KIND_LABELS = { movie: 'Фильм', series: 'Сериал' };
   const ITEMS_KEY = 'polka.items.v1';
   const PREFS_KEY = 'polka.prefs.v1';
   const SORT_MIGRATED_KEY = 'polka.sort-migrated.v1';
@@ -92,6 +113,30 @@
     if (status === 'watched') return categoryKey === 'books' ? 'Прочитал' : 'Посмотрел';
     if (status === 'current') return categoryKey === 'books' ? 'Читаю' : 'Сейчас';
     return 'В планах';
+  }
+
+  function supportsKind(categoryKey) {
+    return Boolean(CATEGORIES[categoryKey] && CATEGORIES[categoryKey].supportsKind);
+  }
+
+  function itemKind(item) {
+    if (!item) return null;
+    if (item.kind === 'movie' || item.kind === 'series') return item.kind;
+    return CATEGORIES[item.category]?.defaultKind || null;
+  }
+
+  function itemNoun(item) {
+    if (!item) return 'Запись';
+    if (item.category === 'cartoons') return itemKind(item) === 'series' ? 'Мультсериал' : 'Мультфильм';
+    if (item.category === 'anime') return itemKind(item) === 'movie' ? 'Аниме-фильм' : 'Аниме-сериал';
+    return CATEGORIES[item.category].singular;
+  }
+
+  function formTitleFor(category, kind, isEdit) {
+    if (isEdit) return `Редактировать ${itemNoun({ category, kind })}`;
+    if (category === 'cartoons') return kind === 'series' ? 'Новый мультсериал' : 'Новый мультфильм';
+    if (category === 'anime') return kind === 'movie' ? 'Новый аниме-фильм' : 'Новый аниме-сериал';
+    return CATEGORIES[category].formTitle;
   }
 
   /* ============================================================
@@ -217,6 +262,12 @@
     const status = STATUS_ORDER.includes(raw.status) ? raw.status : 'watched';
     const genres = normalizeGenres(raw.genres ?? raw.genre);
 
+    let kind = raw.kind === 'movie' || raw.kind === 'series' ? raw.kind : null;
+    if (category === 'movies') kind = 'movie';
+    else if (category === 'series') kind = 'series';
+    else if (supportsKind(category)) kind = kind || CATEGORIES[category].defaultKind || null;
+    else kind = null;
+
     let rating = Number(raw.rating);
     rating = Number.isFinite(rating) && rating >= 1 && rating <= 10 ? Math.round(rating) : null;
     if (status !== 'watched') rating = null;
@@ -231,11 +282,36 @@
       year = null;
     }
 
+    const intInRange = (value, min, max) => {
+      const number = Number(value);
+      return Number.isInteger(number) && number >= min && number <= max ? number : null;
+    };
+    const releaseYear = intInRange(raw.releaseYear ?? raw.release_year, 1888, CURRENT_YEAR + 3);
+    const runtime = intInRange(raw.runtime, 1, 1200);
+    const seasonsCount = intInRange(raw.seasonsCount ?? raw.seasons_count, 0, 100);
+    const episodesCount = intInRange(raw.episodesCount ?? raw.episodes_count, 0, 10000);
+    const pages = category === 'books' ? intInRange(raw.pages, 1, 20000) : null;
+
+    const seasons = [];
+    if (kind === 'series' && Array.isArray(raw.seasons)) {
+      const seenNumbers = new Set();
+      for (const entry of raw.seasons.slice(0, 100)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const number = intInRange(entry.number ?? entry.n, 1, 100);
+        const seasonRating = intInRange(entry.rating, 1, 10);
+        if (!number || !seasonRating || seenNumbers.has(number)) continue;
+        seenNumbers.add(number);
+        seasons.push({ number, rating: seasonRating });
+      }
+      seasons.sort((a, b) => a.number - b.number);
+    }
+
     const createdAt = toIsoDate(raw.createdAt) || new Date().toISOString();
     return {
       id: String(raw.id || uid()),
       title,
       category,
+      kind,
       status,
       genres,
       rating,
@@ -243,6 +319,12 @@
       progress: status === 'current' ? String(raw.progress ?? '').trim().slice(0, 120) : '',
       month,
       year,
+      releaseYear,
+      runtime,
+      seasonsCount,
+      episodesCount,
+      pages,
+      seasons,
       author: category === 'books' ? String(raw.author ?? '').trim().slice(0, 120) : '',
       cover: validCover(raw.cover),
       favorite: Boolean(raw.favorite),
@@ -261,6 +343,7 @@
   const state = {
     view: 'overview',
     status: 'watched',
+    kind: 'all',
     search: '',
     genre: 'all',
     favoriteOnly: false
@@ -411,6 +494,7 @@
   function getGenreOptions(category, status = state.status) {
     const map = new Map();
     for (const item of categoryItems(category, status)) {
+      if (supportsKind(category) && state.kind !== 'all' && itemKind(item) !== state.kind) continue;
       for (const genre of item.genres) {
         const key = norm(genre);
         const entry = map.get(key);
@@ -426,7 +510,7 @@
   }
 
   function watchedKey(item) {
-    return item.year ? item.year * 12 + (item.month || 1) : 0;
+    return item.year ? item.year * 12 + (item.month || 1) : Infinity;
   }
 
   function compareNewest(a, b) {
@@ -447,8 +531,14 @@
     if (sort === 'rating') {
       result.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || compareNewest(a, b));
     } else if (sort === 'watched') {
-      /* В «Посмотрел» — хронология: сверху более ранние просмотры, снизу поздние */
-      result.sort((a, b) => watchedKey(a) - watchedKey(b) || compareOldest(a, b));
+      /* В «Посмотрел» — хронология: сверху более ранние просмотры, снизу поздние.
+         Записи без даты — в конце, чтобы не мешать хронологии. */
+      result.sort((a, b) => {
+        const aKey = watchedKey(a);
+        const bKey = watchedKey(b);
+        if (aKey === bKey) return compareOldest(a, b);
+        return aKey < bKey ? -1 : 1;
+      });
     } else if (sort === 'title') {
       result.sort((a, b) => a.title.localeCompare(b.title, 'ru', { sensitivity: 'base', numeric: true }));
     } else {
@@ -461,6 +551,7 @@
     const terms = norm(state.search).split(/\s+/).filter(Boolean);
     return list.filter((item) => {
       if (state.favoriteOnly && !item.favorite) return false;
+      if (supportsKind(item.category) && state.kind !== 'all' && itemKind(item) !== state.kind) return false;
       if (state.genre !== 'all' && !item.genres.some((genre) => norm(genre) === norm(state.genre))) return false;
       if (terms.length) {
         const haystack = norm([
@@ -500,6 +591,40 @@
 
   function dateLine(item) {
     return item.status === 'watched' ? formatMonthYear(item.month, item.year) : '';
+  }
+
+  function formatRuntime(minutes) {
+    const value = Number(minutes);
+    if (!value) return '';
+    const hours = Math.floor(value / 60);
+    const rest = value % 60;
+    if (hours && rest) return `${hours} ч ${rest} мин`;
+    if (hours) return `${hours} ч`;
+    return `${rest} мин`;
+  }
+
+  function formatSeasons(item) {
+    if (itemKind(item) !== 'series') return '';
+    const count = item.seasonsCount || (Array.isArray(item.seasons) ? item.seasons.length : 0);
+    const parts = [];
+    if (count) parts.push(`${count} ${plural(count, 'сезон', 'сезона', 'сезонов')}`);
+    if (item.episodesCount) parts.push(`${item.episodesCount} ${plural(item.episodesCount, 'серия', 'серии', 'серий')}`);
+    return parts.join(' · ');
+  }
+
+  function formatPages(pages) {
+    return pages ? `${pages} стр.` : '';
+  }
+
+  function seasonRatingsHTML(item) {
+    if (!Array.isArray(item.seasons) || !item.seasons.length) return '';
+    return `
+      <div class="season-view">
+        <div class="fact-label">Оценки сезонов</div>
+        <div class="season-pills">
+          ${item.seasons.map((season) => `<span class="season-pill"><span>Сезон ${season.number}</span><b>${icon('star')}${season.rating}</b></span>`).join('')}
+        </div>
+      </div>`;
   }
 
   function coverMarkup(item, className = 'cover', initialClass = 'cover-initial') {
@@ -565,10 +690,9 @@
   }
 
   function miniRow(item, options = {}) {
-    const category = CATEGORIES[item.category];
     const cover = coverMarkup(item, 'mini-cover', 'mini-initial');
     const withoutDate = options.planned || options.current;
-    const metaParts = [category.singular];
+    const metaParts = [itemNoun(item)];
     if (withoutDate) {
       if (item.status === 'current' && item.progress) metaParts.push(item.progress);
       else if (item.genres.length) metaParts.push(item.genres[0]);
@@ -623,7 +747,7 @@
       <div class="welcome">
         <div class="welcome-icon">${icon('logo')}</div>
         <h2>Соберите свою полку</h2>
-        <p>Добавьте первый фильм, сериал, аниме или книгу. Отмечайте просмотренное, сохраняйте оценки и рецензии, а список желаемого пусть ждёт своего часа.</p>
+        <p>Добавьте первый фильм, сериал, мультфильм, аниме или книгу. Отмечайте просмотренное, сохраняйте оценки и рецензии, а список желаемого пусть ждёт своего часа.</p>
         <div class="welcome-actions">${buttons}</div>
         <p class="welcome-hint">Всё хранится только в вашем браузере. Резервную копию можно сделать в настройках.</p>
       </div>`;
@@ -634,7 +758,12 @@
     const planned = items.filter((item) => item.status === 'planned');
     const current = items.filter((item) => item.status === 'current');
     const favorites = items.filter((item) => item.favorite);
-    const recent = watched.slice().sort((a, b) => watchedKey(b) - watchedKey(a) || compareNewest(a, b)).slice(0, 5);
+    const recent = watched.slice().sort((a, b) => {
+      const aKey = watchedKey(a);
+      const bKey = watchedKey(b);
+      if (aKey === bKey) return compareNewest(a, b);
+      return aKey > bKey ? -1 : 1;
+    }).slice(0, 5);
     const inProgress = current.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 5);
     const upcoming = planned.slice().sort(compareNewest).slice(0, 4);
     const genres = getTopGenres(watched.length ? watched : items, 5);
@@ -669,8 +798,9 @@
       const watchedList = categoryItems(key, 'watched');
       const plannedList = categoryItems(key, 'planned');
       const currentList = categoryItems(key, 'current');
+      const watchedWord = key === 'books' ? 'прочитано' : 'посмотрено';
       const counts = [
-        `${watchedList.length} посмотрено`,
+        `${watchedList.length} ${watchedWord}`,
         currentList.length ? `${currentList.length} сейчас` : '',
         `${plannedList.length} в планах`
       ].filter(Boolean).join(' · ');
@@ -893,11 +1023,31 @@
     return `<div class="genre-row" id="genre-row" aria-label="Фильтр по жанру">${chips.join('')}</div>`;
   }
 
+  function kindTabsHTML(categoryKey) {
+    if (!supportsKind(categoryKey)) return '';
+    const list = categoryItems(categoryKey, state.status);
+    const counts = {
+      all: list.length,
+      movie: list.filter((item) => itemKind(item) === 'movie').length,
+      series: list.filter((item) => itemKind(item) === 'series').length
+    };
+    const tabs = [
+      ['all', 'Все'],
+      ['movie', 'Фильмы'],
+      ['series', 'Сериалы']
+    ].map(([value, label]) => {
+      const active = state.kind === value;
+      return `<button type="button" role="tab" aria-selected="${active}" class="${active ? 'active' : ''}" data-action="set-kind" data-kind="${value}">${label} <span class="seg-count">${counts[value]}</span></button>`;
+    }).join('');
+    return `<div class="segmented kind-tabs" role="tablist" aria-label="Тип">${tabs}</div>`;
+  }
+
   function categoryHTML(categoryKey) {
     const category = CATEGORIES[categoryKey];
     const watchedList = categoryItems(categoryKey, 'watched');
     const plannedList = categoryItems(categoryKey, 'planned');
     const currentList = categoryItems(categoryKey, 'current');
+    if (!supportsKind(categoryKey)) state.kind = 'all';
     const genreOptions = getGenreOptions(categoryKey);
     if (state.genre !== 'all' && !genreOptions.some((genre) => norm(genre.name) === norm(state.genre))) {
       state.genre = 'all';
@@ -930,7 +1080,7 @@
           </div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}">${icon('plus')}Добавить</button>
+          <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}"${state.kind !== 'all' ? ` data-kind="${state.kind}"` : ''}>${icon('plus')}Добавить</button>
         </div>
       </div>
 
@@ -957,6 +1107,7 @@
         </div>
       </div>
 
+      ${kindTabsHTML(categoryKey)}
       ${genreChipsHTML(categoryKey, genreOptions)}
       <div id="results"></div>`;
   }
@@ -973,7 +1124,7 @@
         <div class="empty-icon">${icon(category.icon)}</div>
         <h3>${empty.title}</h3>
         <p>${empty.text}</p>
-        <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}" data-status="${state.status}">${icon('plus')}${category.addLabel}</button>
+        <button class="btn btn-primary" type="button" data-action="add" data-cat="${categoryKey}" data-status="${state.status}"${state.kind !== 'all' ? ` data-kind="${state.kind}"` : ''}>${icon('plus')}${category.addLabel}</button>
       </div>`;
   }
 
@@ -992,7 +1143,9 @@
     const root = $('#results');
     if (!root || !CATEGORIES[state.view]) return;
     const categoryKey = state.view;
-    const base = categoryItems(categoryKey, state.status);
+    const base = categoryItems(categoryKey, state.status).filter((item) => (
+      !supportsKind(categoryKey) || state.kind === 'all' || itemKind(item) === state.kind
+    ));
     const list = sortItems(filterItems(base));
     const clearButton = $('.search-clear');
     if (clearButton) clearButton.hidden = !state.search;
@@ -1055,11 +1208,23 @@
     if (view !== 'overview' && view !== 'stats' && !CATEGORIES[view]) return;
     if ((state.view === 'overview' || state.view === 'stats') && CATEGORIES[view]) state.status = 'watched';
     state.view = view;
+    state.kind = 'all';
     state.search = '';
     state.genre = 'all';
     state.favoriteOnly = false;
     renderApp();
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  function setKind(kind) {
+    if (!['all', 'movie', 'series'].includes(kind) || kind === state.kind) return;
+    state.kind = kind;
+    state.genre = 'all';
+    renderApp();
+    requestAnimationFrame(() => {
+      const button = $(`#page [data-action="set-kind"][data-kind="${kind}"]`);
+      if (button) button.focus({ preventScroll: true });
+    });
   }
 
   function setStatus(status) {
@@ -1121,6 +1286,7 @@
   function resetFilters() {
     state.search = '';
     state.genre = 'all';
+    state.kind = 'all';
     state.favoriteOnly = false;
     renderApp();
     const input = $('#search-input');
@@ -1190,7 +1356,8 @@
       case 'add': {
         const category = target.dataset.cat || (CATEGORIES[state.view] ? state.view : null);
         const status = target.dataset.status || (CATEGORIES[state.view] ? state.status : 'watched');
-        openFormModal({ category, status });
+        const kind = target.dataset.kind || (CATEGORIES[state.view] && state.kind !== 'all' ? state.kind : null);
+        openFormModal({ category, status, kind });
         break;
       }
       case 'open-item':
@@ -1205,6 +1372,9 @@
         break;
       case 'set-status':
         setStatus(target.dataset.status);
+        break;
+      case 'set-kind':
+        setKind(target.dataset.kind);
         break;
       case 'set-genre':
         setGenre(target.dataset.genre);
@@ -1244,6 +1414,15 @@
         break;
       case 'form-status':
         setFormStatus(target.dataset.status);
+        break;
+      case 'form-kind':
+        setFormKind(target.dataset.kind);
+        break;
+      case 'add-season':
+        addSeasonRow();
+        break;
+      case 'remove-season':
+        removeSeasonRow(target);
         break;
       case 'clear-rating':
         clearRating();
@@ -1315,6 +1494,9 @@
       if (event.target.id === 'form-cover') syncCoverPreview();
       const field = event.target.closest('.field');
       if (field) field.classList.remove('has-error');
+    }
+    if (event.target.name === 'seasonsCount') {
+      syncSeasonRows(event.target.value);
     }
   }
 
@@ -1398,7 +1580,7 @@
      Модальные окна: базовое поведение
      ============================================================ */
 
-  const ACCUSATIVE = { movies: 'фильм', series: 'сериал', anime: 'аниме', books: 'книгу' };
+  const ACCUSATIVE = { movies: 'фильм', series: 'сериал', cartoons: 'мультфильм', anime: 'аниме', books: 'книгу' };
   let lastFocusedElement = null;
   let toastTimer = null;
   let pendingImport = null;
@@ -1481,16 +1663,18 @@
     const category = CATEGORIES[item.category];
     const cover = coverMarkup(item, 'cover detail-cover');
     const watched = item.status === 'watched';
+    const isBooksCategory = item.category === 'books';
+    const kind = itemKind(item);
     const rating = item.rating != null
       ? `<div class="fact"><div class="fact-label">Оценка</div><div class="fact-value">${icon('star')}${item.rating} / 10</div></div>`
       : `<div class="fact"><div class="fact-label">Оценка</div><div class="fact-value is-muted">Без оценки</div></div>`;
     const dateFact = watched
-      ? `<div class="fact"><div class="fact-label">Просмотрено</div><div class="fact-value${item.year ? '' : ' is-muted'}">${item.year ? escapeHtml(formatMonthYear(item.month, item.year)) : 'Дата не указана'}</div></div>`
+      ? `<div class="fact"><div class="fact-label">${isBooksCategory ? 'Прочитано' : 'Просмотрено'}</div><div class="fact-value${item.year ? '' : ' is-muted'}">${item.year ? escapeHtml(formatMonthYear(item.month, item.year)) : 'Дата не указана'}</div></div>`
       : '';
     const genres = item.genres.length
       ? `<div class="detail-chips">${item.genres.map((genre) => `<span class="detail-chip">${escapeHtml(genre)}</span>`).join('')}</div>`
       : '';
-    const author = item.category === 'books' && item.author
+    const author = isBooksCategory && item.author
       ? `<div class="detail-author">${escapeHtml(item.author)}</div>`
       : '';
     const reviewLabel = watched ? 'Рецензия' : 'Заметка';
@@ -1503,13 +1687,25 @@
     const progressFact = item.status === 'current' && item.progress
       ? `<div class="fact"><div class="fact-label">Прогресс</div><div class="fact-value">${escapeHtml(item.progress)}</div></div>`
       : '';
-    const facts = watched
-      ? `<div class="detail-facts">${rating}${dateFact}</div>`
-      : progressFact
-        ? `<div class="detail-facts">${progressFact}</div>`
-        : '';
+    const factList = [];
+    if (watched) factList.push(rating, dateFact);
+    if (item.releaseYear) {
+      factList.push(`<div class="fact"><div class="fact-label">${isBooksCategory ? 'Год издания' : 'Год выхода'}</div><div class="fact-value">${item.releaseYear}</div></div>`);
+    }
+    if (item.runtime && kind !== 'series') {
+      factList.push(`<div class="fact"><div class="fact-label">Длительность</div><div class="fact-value">${escapeHtml(formatRuntime(item.runtime))}</div></div>`);
+    }
+    if (formatSeasons(item)) {
+      factList.push(`<div class="fact"><div class="fact-label">Сезоны</div><div class="fact-value">${escapeHtml(formatSeasons(item))}</div></div>`);
+    }
+    if (item.pages) {
+      factList.push(`<div class="fact"><div class="fact-label">Страниц</div><div class="fact-value">${item.pages}</div></div>`);
+    }
+    if (progressFact) factList.push(progressFact);
+    const facts = factList.length ? `<div class="detail-facts">${factList.join('')}</div>` : '';
+    const seasonRatings = seasonRatingsHTML(item);
     const favLabel = item.favorite ? 'В избранном' : 'В избранное';
-    const doneLabel = item.category === 'books' ? 'Прочитал' : 'Посмотрел';
+    const doneLabel = isBooksCategory ? 'Прочитал' : 'Посмотрел';
     const startLabel = statusLabel('current', item.category);
     const actions = watched
       ? `<button class="btn btn-primary" type="button" data-action="edit-item" data-id="${escapeAttr(item.id)}">${icon('pencil')}Изменить</button>`
@@ -1518,7 +1714,7 @@
          <button class="btn btn-primary" type="button" data-action="mark-watched" data-id="${escapeAttr(item.id)}">${icon('check')}${doneLabel}</button>`;
 
     const html = `
-      ${modalHead(category.singular)}
+      ${modalHead(itemNoun(item))}
       <div class="modal-body">
         <div class="detail-top">
           <div class="cover detail-cover" style="${cover.style}">
@@ -1536,6 +1732,7 @@
             </button>
           </div>
         </div>
+        ${seasonRatings}
         <div class="review-block">
           <div class="review-label">${icon('quote')}${reviewLabel}</div>
           ${review}
@@ -1562,10 +1759,49 @@
     return Array.from(set).map((genre) => `<option value="${escapeAttr(genre)}"></option>`).join('');
   }
 
+  function seasonSelectOptions(selected) {
+    const options = ['<option value="">Без оценки</option>'];
+    for (let value = 1; value <= 10; value += 1) {
+      options.push(`<option value="${value}"${Number(selected) === value ? ' selected' : ''}>${value}</option>`);
+    }
+    return options.join('');
+  }
+
+  function seasonRowHTML(number, rating = null) {
+    return `
+      <div class="season-row" data-season-row data-season-number="${number}">
+        <span class="season-row-label">Сезон ${number}</span>
+        <div class="select-wrap form-select season-select">
+          <select class="select" data-season-rating aria-label="Оценка сезона ${number}">${seasonSelectOptions(rating)}</select>
+          ${icon('chevron-down')}
+        </div>
+        <button class="season-remove" type="button" data-action="remove-season" aria-label="Удалить сезон ${number}">${icon('x')}</button>
+      </div>`;
+  }
+
+  function seasonRowsHTML(seasons) {
+    if (!Array.isArray(seasons) || !seasons.length) return '';
+    const seen = new Set();
+    return seasons
+      .slice()
+      .sort((a, b) => a.number - b.number)
+      .filter((season) => {
+        if (!season || seen.has(season.number)) return false;
+        seen.add(season.number);
+        return true;
+      })
+      .map((season) => seasonRowHTML(season.number, season.rating))
+      .join('');
+  }
+
   function formHTML(options) {
-    const { existing, category, status, month, year } = options;
+    const { existing, category, status, month, year, kind } = options;
     const isEdit = Boolean(existing);
-    const formTitle = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
+    const formKind = supportsKind(category)
+      ? (kind || CATEGORIES[category].defaultKind)
+      : (CATEGORIES[category].defaultKind || null);
+    const isSeries = formKind === 'series' || category === 'series';
+    const formTitle = formTitleFor(category, formKind, isEdit);
     const watched = status === 'watched';
     const current = status === 'current';
     const progressValue = existing ? existing.progress : '';
@@ -1576,11 +1812,20 @@
     const reviewValue = existing ? existing.review : '';
     const coverValue = existing ? existing.cover : '';
     const ratingValue = existing ? existing.rating : null;
-    const monthValue = month || '';
+    const monthValue = existing ? (existing.month || '') : (month || (watched ? new Date().getMonth() + 1 : ''));
     const yearValue = year || '';
+    const releaseYearValue = existing && existing.releaseYear ? existing.releaseYear : '';
+    const runtimeValue = existing && existing.runtime ? existing.runtime : '';
+    const seasonsCountValue = existing && existing.seasonsCount ? existing.seasonsCount : '';
+    const episodesCountValue = existing && existing.episodesCount ? existing.episodesCount : '';
+    const pagesValue = existing && existing.pages ? existing.pages : '';
 
     const categoryOptions = CATEGORY_ORDER.map((key) => `<option value="${key}"${key === category ? ' selected' : ''}>${CATEGORIES[key].label}</option>`).join('');
-    const monthOptions = '<option value="">Месяц</option>' + MONTHS.map((name, index) => `<option value="${index + 1}"${Number(monthValue) === index + 1 ? ' selected' : ''}>${name}</option>`).join('');
+    const monthOptions = `<option value=""${monthValue ? '' : ' selected'}>Без даты</option>${MONTHS.map((name, index) => `<option value="${index + 1}"${Number(monthValue) === index + 1 ? ' selected' : ''}>${name}</option>`).join('')}`;
+    const yearList = [];
+    for (let value = CURRENT_YEAR; value >= 1900; value -= 1) yearList.push(value);
+    if (yearValue && !yearList.includes(Number(yearValue))) yearList.unshift(Number(yearValue));
+    const yearOptions = `<option value="">Год</option>${yearList.map((value) => `<option value="${value}"${Number(yearValue) === value ? ' selected' : ''}>${value}</option>`).join('')}`;
     const ratingDots = Array.from({ length: 10 }, (_, index) => {
       const value = index + 1;
       const filled = ratingValue != null && value <= ratingValue;
@@ -1594,7 +1839,7 @@
         ? (category === 'books'
           ? 'Как идёт чтение? Пара слов о впечатлениях…'
           : 'Как идёт просмотр? Пара слов о впечатлениях…')
-        : 'Почему хочется посмотреть? Можно оставить заметку…';
+        : (category === 'books' ? 'Почему хочется прочитать? Можно оставить заметку…' : 'Почему хочется посмотреть? Можно оставить заметку…');
     const genrePlaceholder = `Например, ${CATEGORIES[category].genres[0].toLowerCase()}, ${CATEGORIES[category].genres[1].toLowerCase()}`;
 
     return `
@@ -1626,6 +1871,15 @@
             </div>
           </div>
 
+          <div class="field only-kind"${supportsKind(category) ? '' : ' hidden'}>
+            <span class="field-label">Тип</span>
+            <div class="segmented" role="group" aria-label="Тип">
+              <button type="button" data-action="form-kind" data-kind="movie" class="${formKind === 'movie' ? 'active' : ''}" aria-pressed="${formKind === 'movie'}">Фильм</button>
+              <button type="button" data-action="form-kind" data-kind="series" class="${formKind === 'series' ? 'active' : ''}" aria-pressed="${formKind === 'series'}">Сериал</button>
+            </div>
+            <input type="hidden" name="kind" value="${formKind || ''}">
+          </div>
+
           <div class="field only-current" id="field-progress"${current ? '' : ' hidden'}>
             <label for="form-progress">Прогресс</label>
             <input class="input" id="form-progress" name="progress" type="text" maxlength="120" value="${escapeAttr(progressValue)}" placeholder="${escapeAttr(progressPlaceholder)}" autocomplete="off">
@@ -1642,15 +1896,18 @@
               <button type="button" class="rating-clear" data-action="clear-rating">Без оценки</button>
             </div>
             <div class="field" id="field-date" style="margin-top:16px">
-              <label for="form-month">Когда посмотрел</label>
+              <label for="form-month" id="form-date-label">${category === 'books' ? 'Когда прочитал' : 'Когда посмотрел'}</label>
               <div class="date-row">
                 <div class="select-wrap form-select">
                   <select class="select" id="form-month" name="month" aria-label="Месяц">${monthOptions}</select>
                   ${icon('chevron-down')}
                 </div>
-                <input class="input input-year" id="form-year" name="year" type="number" min="1900" max="${CURRENT_YEAR}" step="1" value="${yearValue ? escapeAttr(yearValue) : ''}" placeholder="${CURRENT_YEAR}" aria-label="Год" inputmode="numeric">
+                <div class="select-wrap form-select">
+                  <select class="select input-year" id="form-year" name="year" aria-label="Год">${yearOptions}</select>
+                  ${icon('chevron-down')}
+                </div>
               </div>
-              <p class="field-hint">Необязательно. Можно указать только год.</p>
+              <p class="field-hint">Необязательно. Месяц и год можно выбрать прокруткой; без года дата не сохраняется.</p>
               <span class="field-error">Укажите год от 1900 до ${CURRENT_YEAR}</span>
             </div>
           </div>
@@ -1665,6 +1922,38 @@
           <div class="field only-books"${category === 'books' ? '' : ' hidden'}>
             <label for="form-author">Автор</label>
             <input class="input" id="form-author" name="author" type="text" maxlength="120" value="${escapeAttr(authorValue)}" placeholder="Например, Виктор Гюго" autocomplete="off">
+          </div>
+
+          <div class="form-facts">
+            <div class="field only-release">
+              <label for="form-release-year">${category === 'books' ? 'Год издания' : 'Год выхода'}</label>
+              <input class="input" id="form-release-year" name="releaseYear" type="number" min="1888" max="${CURRENT_YEAR + 3}" step="1" value="${releaseYearValue ? escapeAttr(releaseYearValue) : ''}" placeholder="Например, 2014" inputmode="numeric">
+            </div>
+            <div class="field only-runtime"${isSeries || category === 'books' ? ' hidden' : ''}>
+              <label for="form-runtime">Длительность, мин</label>
+              <input class="input" id="form-runtime" name="runtime" type="number" min="1" max="1200" step="1" value="${runtimeValue ? escapeAttr(runtimeValue) : ''}" placeholder="Например, 148" inputmode="numeric">
+            </div>
+            <div class="field only-seasons"${isSeries ? '' : ' hidden'}>
+              <label for="form-seasons-count">Сезонов</label>
+              <input class="input" id="form-seasons-count" name="seasonsCount" type="number" min="0" max="100" step="1" value="${seasonsCountValue ? escapeAttr(seasonsCountValue) : ''}" placeholder="Например, 4" inputmode="numeric">
+            </div>
+            <div class="field only-episodes"${isSeries ? '' : ' hidden'}>
+              <label for="form-episodes-count">Серий всего</label>
+              <input class="input" id="form-episodes-count" name="episodesCount" type="number" min="0" max="10000" step="1" value="${episodesCountValue ? escapeAttr(episodesCountValue) : ''}" placeholder="Например, 40" inputmode="numeric">
+            </div>
+            <div class="field only-pages"${category === 'books' ? '' : ' hidden'}>
+              <label for="form-pages">Страниц</label>
+              <input class="input" id="form-pages" name="pages" type="number" min="1" max="20000" step="1" value="${pagesValue ? escapeAttr(pagesValue) : ''}" placeholder="Например, 640" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="field only-season-ratings"${isSeries ? '' : ' hidden'}>
+            <div class="season-block-head">
+              <span class="field-label">Оценки сезонов</span>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="add-season">${icon('plus')}Сезон</button>
+            </div>
+            <div class="season-rows" id="season-rows">${existing && existing.seasons ? seasonRowsHTML(existing.seasons) : ''}</div>
+            <p class="field-hint">Необязательно. Можно поставить оценку каждому сезону отдельно — она появится в карточке сериала.</p>
           </div>
 
           <div class="field">
@@ -1712,10 +2001,14 @@
       </div>`;
   }
 
-  function openFormModal({ id = null, category = null, status = null, forceWatched = false } = {}) {
+  function openFormModal({ id = null, category = null, status = null, forceWatched = false, kind = null } = {}) {
     const existing = id ? items.find((item) => item.id === id) : null;
     if (id && !existing) return;
     const categoryKey = existing ? existing.category : (CATEGORIES[category] ? category : 'movies');
+    let formKind = existing
+      ? itemKind(existing)
+      : (kind || CATEGORIES[categoryKey].defaultKind || null);
+    if (!supportsKind(categoryKey) && categoryKey !== 'movies' && categoryKey !== 'series') formKind = null;
     let formStatus = existing ? existing.status : (STATUS_ORDER.includes(status) ? status : 'watched');
     if (forceWatched) formStatus = 'watched';
 
@@ -1726,13 +2019,14 @@
       year = CURRENT_YEAR;
     }
 
-    const formTitle = existing ? `Редактировать ${ACCUSATIVE[categoryKey]}` : CATEGORIES[categoryKey].formTitle;
+    const formTitle = formTitleFor(categoryKey, formKind, Boolean(existing));
     openModal(formHTML({
       existing,
       category: categoryKey,
       status: formStatus,
       month,
-      year
+      year,
+      kind: formKind
     }), {
       ariaLabel: formTitle,
       initialFocus: '#form-title'
@@ -1768,13 +2062,111 @@
         ? 'Что запомнилось? Пара слов о впечатлениях…'
         : status === 'current'
           ? (category === 'books' ? 'Как идёт чтение? Пара слов о впечатлениях…' : 'Как идёт просмотр? Пара слов о впечатлениях…')
-          : 'Почему хочется посмотреть? Можно оставить заметку…';
+          : (category === 'books' ? 'Почему хочется прочитать? Можно оставить заметку…' : 'Почему хочется посмотреть? Можно оставить заметку…');
     }
     if (status === 'watched') {
       const month = form.querySelector('[name="month"]');
       const year = form.querySelector('[name="year"]');
       if (month && !month.value) month.value = String(new Date().getMonth() + 1);
       if (year && !year.value) year.value = String(CURRENT_YEAR);
+    }
+  }
+
+  function formKindOf(form) {
+    const category = form.querySelector('[name="category"]')?.value || 'movies';
+    if (!supportsKind(category)) return CATEGORIES[category].defaultKind || null;
+    const value = form.querySelector('[name="kind"]')?.value;
+    return value === 'movie' || value === 'series' ? value : (CATEGORIES[category].defaultKind || null);
+  }
+
+  function applyFormKindUI(form, category, kind) {
+    if (!form) return;
+    const hiddenKind = form.querySelector('[name="kind"]');
+    if (hiddenKind) hiddenKind.value = kind || '';
+    $$('[data-action="form-kind"]', form).forEach((button) => {
+      const active = button.dataset.kind === kind;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    const isBooks = category === 'books';
+    const isSeries = kind === 'series';
+    const kindField = form.querySelector('.only-kind');
+    if (kindField) kindField.hidden = !supportsKind(category);
+    const runtimeField = form.querySelector('.only-runtime');
+    if (runtimeField) runtimeField.hidden = isBooks || isSeries;
+    const seasonsField = form.querySelector('.only-seasons');
+    if (seasonsField) seasonsField.hidden = !isSeries;
+    const episodesField = form.querySelector('.only-episodes');
+    if (episodesField) episodesField.hidden = !isSeries;
+    const seasonRatings = form.querySelector('.only-season-ratings');
+    if (seasonRatings) seasonRatings.hidden = !isSeries;
+    const booksFields = $$('.only-books', form);
+    booksFields.forEach((field) => { field.hidden = !isBooks; });
+    const pagesField = form.querySelector('.only-pages');
+    if (pagesField) pagesField.hidden = !isBooks;
+    const releaseLabel = form.querySelector('label[for="form-release-year"]');
+    if (releaseLabel) releaseLabel.textContent = isBooks ? 'Год издания' : 'Год выхода';
+    const dateLabel = form.querySelector('#form-date-label');
+    if (dateLabel) dateLabel.textContent = isBooks ? 'Когда прочитал' : 'Когда посмотрел';
+    const isEdit = form.dataset.edit === 'true';
+    const heading = $('#modal-title');
+    const title = formTitleFor(category, kind, isEdit);
+    if (heading) heading.textContent = title;
+    const modal = $('#modal-root .modal');
+    if (modal && heading) modal.setAttribute('aria-label', title);
+  }
+
+  function setFormKind(kind) {
+    const form = $('#item-form');
+    if (!form || (kind !== 'movie' && kind !== 'series')) return;
+    const category = form.querySelector('[name="category"]')?.value || 'movies';
+    if (!supportsKind(category)) return;
+    applyFormKindUI(form, category, kind);
+  }
+
+  function seasonRowNumbers(form) {
+    return $$('#season-rows [data-season-row]', form).map((row) => Number(row.dataset.seasonNumber) || 0);
+  }
+
+  function addSeasonRow(number = null) {
+    const container = $('#season-rows');
+    if (!container) return;
+    const existingNumbers = seasonRowNumbers(document);
+    const next = number || (existingNumbers.length ? Math.max(...existingNumbers) + 1 : 1);
+    if (existingNumbers.includes(next)) return;
+    container.insertAdjacentHTML('beforeend', seasonRowHTML(next));
+  }
+
+  function renumberSeasonRows() {
+    const container = $('#season-rows');
+    if (!container) return;
+    $$('#season-rows [data-season-row]').forEach((row, index) => {
+      const number = index + 1;
+      row.dataset.seasonNumber = String(number);
+      const label = row.querySelector('.season-row-label');
+      if (label) label.textContent = `Сезон ${number}`;
+      const select = row.querySelector('[data-season-rating]');
+      if (select) select.setAttribute('aria-label', `Оценка сезона ${number}`);
+      const remove = row.querySelector('[data-action="remove-season"]');
+      if (remove) remove.setAttribute('aria-label', `Удалить сезон ${number}`);
+    });
+  }
+
+  function removeSeasonRow(button) {
+    const row = button?.closest('[data-season-row]');
+    if (!row) return;
+    row.remove();
+    renumberSeasonRows();
+  }
+
+  function syncSeasonRows(count) {
+    const value = Number(count);
+    if (!Number.isInteger(value) || value < 1 || value > 100) return;
+    const container = $('#season-rows');
+    if (!container) return;
+    const existing = seasonRowNumbers(document);
+    for (let number = 1; number <= Math.min(value, 30); number += 1) {
+      if (!existing.includes(number)) addSeasonRow(number);
     }
   }
 
@@ -1803,13 +2195,11 @@
     if (!CATEGORIES[category]) return;
     const form = $('#item-form');
     if (!form) return;
-    const isEdit = form.dataset.edit === 'true';
-    const heading = $('#modal-title');
-    if (heading) heading.textContent = isEdit ? `Редактировать ${ACCUSATIVE[category]}` : CATEGORIES[category].formTitle;
-    const modal = $('#modal-root .modal');
-    if (modal && heading) modal.setAttribute('aria-label', heading.textContent);
-    const authorField = form.querySelector('.only-books');
-    if (authorField) authorField.hidden = category !== 'books';
+    let kind = supportsKind(category)
+      ? (form.querySelector('[name="kind"]')?.value || CATEGORIES[category].defaultKind || null)
+      : (CATEGORIES[category].defaultKind || null);
+    if (kind && kind !== 'movie' && kind !== 'series') kind = CATEGORIES[category].defaultKind || null;
+    applyFormKindUI(form, category, kind);
     const datalist = $('#genre-suggestions');
     if (datalist) datalist.innerHTML = genreOptionsHTML(category);
     const genreInput = form.querySelector('[name="genres"]');
@@ -1819,6 +2209,23 @@
     }
     const progressInput = form.querySelector('[name="progress"]');
     if (progressInput) progressInput.placeholder = progressPlaceholderFor(category);
+    const statusButtons = $$('.form-status button', form);
+    statusButtons.forEach((button) => {
+      const status = button.dataset.status;
+      if (status === 'watched') button.textContent = statusShortLabel('watched', category);
+      else if (status === 'current') button.textContent = statusShortLabel('current', category);
+    });
+    const reviewLabel = form.querySelector('#form-review-label');
+    const statusValue = form.querySelector('[name="status"]')?.value;
+    if (reviewLabel) reviewLabel.textContent = statusValue === 'watched' ? 'Рецензия' : 'Заметка';
+    const review = form.querySelector('#form-review');
+    if (review) {
+      review.placeholder = statusValue === 'watched'
+        ? 'Что запомнилось? Пара слов о впечатлениях…'
+        : statusValue === 'current'
+          ? (category === 'books' ? 'Как идёт чтение? Пара слов о впечатлениях…' : 'Как идёт просмотр? Пара слов о впечатлениях…')
+          : (category === 'books' ? 'Почему хочется прочитать? Можно оставить заметку…' : 'Почему хочется посмотреть? Можно оставить заметку…');
+    }
   }
 
   function submitItemForm(form) {
@@ -1842,14 +2249,15 @@
     let year = null;
     if (status === 'watched') {
       const monthSelect = form.querySelector('[name="month"]');
-      const yearInput = form.querySelector('[name="year"]');
-      month = Number(monthSelect.value) || null;
-      const yearRaw = String(yearInput.value || '').trim();
+      const yearSelect = form.querySelector('[name="year"]');
+      const monthRaw = String(monthSelect.value || '').trim();
+      const yearRaw = String(yearSelect.value || '').trim();
+      month = monthRaw ? (Number(monthRaw) || null) : null;
       const yearNumber = yearRaw ? Number(yearRaw) : null;
       const dateField = $('#field-date');
       if (yearRaw && (!Number.isInteger(yearNumber) || yearNumber < 1900 || yearNumber > CURRENT_YEAR)) {
         if (dateField) dateField.classList.add('has-error');
-        yearInput.focus();
+        yearSelect.focus();
         return;
       }
       if (dateField) dateField.classList.remove('has-error');
@@ -1872,18 +2280,54 @@
       return;
     }
 
+    const intInRange = (value, min, max) => {
+      const number = Number(value);
+      return Number.isInteger(number) && number >= min && number <= max ? number : null;
+    };
+
+    const kind = supportsKind(category)
+      ? (String(form.querySelector('[name="kind"]')?.value || '') === 'series' ? 'series' : 'movie')
+      : (CATEGORIES[category].defaultKind || null);
+    const isSeriesKind = kind === 'series';
+    const isBooksCategory = category === 'books';
+
+    let seasonsCount = null;
+    let episodesCount = null;
+    let seasons = [];
+    if (isSeriesKind) {
+      seasonsCount = intInRange(form.querySelector('[name="seasonsCount"]')?.value, 1, 100);
+      episodesCount = intInRange(form.querySelector('[name="episodesCount"]')?.value, 1, 10000);
+      const seenNumbers = new Set();
+      for (const row of $$('#season-rows [data-season-row]', form)) {
+        const number = intInRange(row.dataset.seasonNumber, 1, 100);
+        const seasonRating = intInRange(row.querySelector('[data-season-rating]')?.value, 1, 10);
+        if (!number || !seasonRating || seenNumbers.has(number)) continue;
+        seenNumbers.add(number);
+        seasons.push({ number, rating: seasonRating });
+      }
+      seasons.sort((a, b) => a.number - b.number);
+      if (!seasonsCount && seasons.length) seasonsCount = Math.max(...seasons.map((entry) => entry.number));
+    }
+
     const now = new Date().toISOString();
     const existing = form.dataset.id ? items.find((item) => item.id === form.dataset.id) : null;
     const values = {
       title,
       category,
+      kind: isBooksCategory ? null : kind,
       status,
       genres: normalizeGenres(form.querySelector('[name="genres"]').value),
       rating,
       progress,
       month,
       year,
-      author: category === 'books' ? String(form.querySelector('[name="author"]').value || '').trim().slice(0, 120) : '',
+      releaseYear: intInRange(form.querySelector('[name="releaseYear"]')?.value, 1888, CURRENT_YEAR + 3),
+      runtime: isSeriesKind || isBooksCategory ? null : intInRange(form.querySelector('[name="runtime"]')?.value, 1, 1200),
+      seasonsCount,
+      episodesCount,
+      pages: isBooksCategory ? intInRange(form.querySelector('[name="pages"]')?.value, 1, 20000) : null,
+      seasons: isSeriesKind ? seasons : [],
+      author: isBooksCategory ? String(form.querySelector('[name="author"]').value || '').trim().slice(0, 120) : '',
       review: String(form.querySelector('[name="review"]').value || '').trim().slice(0, 5000),
       cover: validCover(coverRaw),
       updatedAt: now
@@ -2052,127 +2496,476 @@
     return response.json();
   }
 
-  function cinemetaToResults(json) {
-    return (json.metas || [])
-      .filter((meta) => meta.poster)
-      .slice(0, 8)
-      .map((meta) => ({
-        title: meta.name,
-        year: meta.releaseInfo || null,
-        author: '',
-        genres: Array.isArray(meta.genre) ? meta.genre.slice(0, 3) : [],
-        poster: String(meta.poster).replace('/small/', '/medium/')
+  /* --- Русские названия: ivi + постеры Кинопоиска --- */
+
+  const IVI_GENRE_FALLBACK = {
+    105: 'Драма', 188: 'Драма', 95: 'Комедия', 94: 'Боевик', 127: 'Триллер',
+    101: 'Приключения', 107: 'Мелодрама', 196: 'Мелодрама', 166: 'Фантастика',
+    204: 'Фэнтези', 198: 'Семейный', 97: 'Детектив', 96: 'Детектив', 99: 'Ужасы',
+    103: 'Военный', 192: 'Исторический', 218: 'Криминал', 228: 'Спорт',
+    226: 'Биография', 225: 'Вестерн', 189: 'Музыкальный', 109: 'Документальный',
+    284: 'Аниме', 418: 'Аниме', 160: 'Для детей', 251: 'Мультфильм', 219: 'Мультфильм', 123: 'Мультфильм'
+  };
+  const IVI_GENRE_SINGULAR = {
+    'драмы': 'Драма', 'комедии': 'Комедия', 'боевики': 'Боевик', 'триллеры': 'Триллер',
+    'мелодрамы': 'Мелодрама', 'детективы': 'Детектив', 'ужасы': 'Ужасы', 'приключения': 'Приключения',
+    'фантастика': 'Фантастика', 'фэнтези': 'Фэнтези', 'семейные': 'Семейный', 'исторические': 'Исторический',
+    'военные': 'Военный', 'документальные': 'Документальный', 'музыкальные': 'Музыкальный',
+    'криминал': 'Криминал', 'биография': 'Биография', 'вестерн': 'Вестерн', 'мюзикл': 'Мюзикл',
+    'аниме': 'Аниме', 'для детей': 'Для детей', 'детям': 'Для детей', 'детское': 'Для детей',
+    'короткометражки': 'Короткометражка', 'мистические': 'Мистика', 'сказки': 'Сказка',
+    'спорт': 'Спорт', 'артхаус': 'Артхаус'
+  };
+  const IVI_GENRE_SKIP = new Set(['российские', 'зарубежные', 'советские', 'турецкие', 'латино', 'экранизации', 'мировая классика', 'немое кино', 'фильмы-спектакли', 'по комиксам']);
+
+  let iviGenrePromise = null;
+  function loadIviGenres() {
+    if (!iviGenrePromise) {
+      const fallback = new Map(Object.entries(IVI_GENRE_FALLBACK).map(([id, name]) => [Number(id), name]));
+      iviGenrePromise = fetchJson('https://api.ivi.ru/mobileapi/categories/v5/?app_version=870', 8000)
+        .then((data) => {
+          const map = new Map(fallback);
+          for (const group of data.result || []) {
+            for (const genre of group.genres || []) {
+              if (genre && genre.id && genre.title) map.set(Number(genre.id), String(genre.title));
+            }
+          }
+          return map;
+        })
+        .catch(() => fallback);
+    }
+    return iviGenrePromise;
+  }
+
+  function normalizeIviGenre(name) {
+    const value = String(name || '').trim();
+    if (!value) return '';
+    const mapped = IVI_GENRE_SINGULAR[norm(value)];
+    return mapped || value;
+  }
+
+  function iviTitle(row) {
+    return String(row.title || '').replace(/\s+\d*\s*compilation$/i, '').trim();
+  }
+
+  function scoreTitleMatch(title, queryNorm) {
+    const titleNorm = norm(title);
+    if (!titleNorm || !queryNorm) return 0;
+    if (titleNorm === queryNorm) return 10;
+    if (titleNorm.startsWith(queryNorm) || queryNorm.startsWith(titleNorm)) return 7;
+    if (titleNorm.includes(queryNorm) || queryNorm.includes(titleNorm)) return 5;
+    const words = queryNorm.split(/\s+/).filter((word) => word.length > 2);
+    if (words.length && words.every((word) => titleNorm.includes(word))) return 3;
+    return 0;
+  }
+
+  const TRANSLIT_MAP = {
+    'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ж': 'zh', 'з': 'z',
+    'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p',
+    'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch',
+    'ш': 'sh', 'щ': 'sch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya'
+  };
+
+  function translitRu(value) {
+    return norm(value).split('').map((ch) => TRANSLIT_MAP[ch] ?? ch).join('').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function iviMatchesCategory(row, category, genreMap) {
+    const genreNames = (Array.isArray(row.genres) ? row.genres : [])
+      .map((id) => norm(genreMap.get(Number(id)) || ''));
+    const cats = Array.isArray(row.categories) ? row.categories : [];
+    /* Веб-видео, подкасты и спорт — не фильмы и не сериалы */
+    if (cats.includes(123) || cats.includes(89) || cats.includes(23) || cats.includes(56)) return false;
+    if (genreNames.includes('блогерское')) return false;
+    if (category !== 'cartoons' && category !== 'anime') return true;
+    if (category === 'cartoons') {
+      return cats.includes(17) || cats.includes(20)
+        || genreNames.some((name) => name.includes('мульт') || name === 'аниме' || name === 'для детей' || name.includes('сказк'));
+    }
+    return genreNames.some((name) => name === 'аниме');
+  }
+
+  function iviToResult(row, genreMap) {
+    const title = iviTitle(row);
+    const isSeries = Number(row.kind) === 2;
+    const years = Array.isArray(row.years) ? row.years.filter(Number.isFinite) : [];
+    const releaseYear = Number.isFinite(Number(row.year))
+      ? Number(row.year)
+      : (years.length ? Number(years[0]) : (row.release_date ? Number(String(row.release_date).slice(0, 4)) || null : null));
+    const seasons = Array.isArray(row.seasons) ? row.seasons.filter((season) => season && !season.fake) : [];
+    let seasonsCount = null;
+    let episodesCount = null;
+    if (isSeries) {
+      seasonsCount = seasons.length || (Number(row.episode_count) > 0 ? 1 : null);
+      const fromSeasons = seasons.reduce((sum, season) => sum + (Number(season.episode_count) || 0), 0);
+      episodesCount = fromSeasons || (Number(row.episode_count) > 0 ? row.episode_count : null);
+    }
+    let runtime = null;
+    if (isSeries) {
+      if (row.duration && episodesCount) runtime = Math.round(row.duration / episodesCount / 60) || null;
+    } else {
+      const localized = (Array.isArray(row.localizations) ? row.localizations : []).find((entry) => Number(entry.duration) > 0);
+      if (localized) runtime = Math.round(Number(localized.duration) / 60) || null;
+    }
+    const genreNames = (Array.isArray(row.genres) ? row.genres : [])
+      .map((id) => normalizeIviGenre(genreMap.get(Number(id)) || ''))
+      .filter((name) => name && !IVI_GENRE_SKIP.has(norm(name)))
+      .slice(0, 3);
+    const posters = Array.isArray(row.posters) ? row.posters : [];
+    const vertical = posters.find((poster) => poster && poster.type === 'poster-vertical') || posters[0];
+    const kpPoster = row.kp_id ? `https://st.kp.yandex.net/images/film_iphone/iphone360_${row.kp_id}.jpg` : '';
+    return {
+      title,
+      year: releaseYear,
+      releaseYear,
+      orig: String(row.orig_title || row.international_title || ''),
+      author: '',
+      genres: genreNames,
+      poster: kpPoster || (vertical && vertical.url) || '',
+      kind: isSeries ? 'series' : 'movie',
+      runtime,
+      seasonsCount,
+      episodesCount,
+      source: kpPoster ? 'ivi · Кинопоиск' : 'ivi'
+    };
+  }
+
+  async function searchIvi(query, category, kind, genreMap) {
+    const url = 'https://api.ivi.ru/mobileapi/search/v7/?query=' + encodeURIComponent(query) + '&app_version=870';
+    const json = await fetchJson(url, 9000);
+    const rows = (json.result || []).filter((row) => iviMatchesCategory(row, category, genreMap));
+    const matched = category === 'cartoons' || category === 'anime'
+      ? (() => {
+          const strict = rows.filter((row) => {
+            const genreNames = (Array.isArray(row.genres) ? row.genres : [])
+              .map((id) => norm(genreMap.get(Number(id)) || ''));
+            const cats = Array.isArray(row.categories) ? row.categories : [];
+            return category === 'cartoons'
+              ? (cats.includes(17) || cats.includes(20) || genreNames.some((name) => name.includes('мульт') || name === 'аниме' || name === 'для детей' || name.includes('сказк')))
+              : genreNames.some((name) => name === 'аниме');
+          });
+          return strict.length ? strict : rows;
+        })()
+      : rows;
+    const queryNorm = norm(query);
+    const queryTranslit = translitRu(query);
+    return matched
+      .map((row) => iviToResult(row, genreMap))
+      .filter((result) => result.title && result.poster)
+      .map((result) => ({
+        ...result,
+        score: Math.max(
+          scoreTitleMatch(result.title, queryNorm),
+          scoreTitleMatch(result.orig, queryTranslit)
+        )
+          + (kind && result.kind === kind ? 3 : 0)
+          + (result.source.includes('Кинопоиск') ? 1 : 0)
       }));
   }
 
-  async function searchPosters(title, category) {
-    const query = encodeURIComponent(title.trim().slice(0, 120));
+  /* --- Cinemeta: англоязычные названия и метаданные --- */
 
-    if (category === 'books') {
-      const results = [];
-      const seenTitles = new Set();
-      const pushResult = (result) => {
-        const key = norm(result.title);
-        if (result.poster && validCover(result.poster) && !seenTitles.has(key)) {
-          seenTitles.add(key);
-          results.push(result);
-        }
-      };
+  const GENRE_RU = {
+    'Action': 'Боевик', 'Adventure': 'Приключения', 'Animation': 'Анимация',
+    'Biography': 'Биография', 'Comedy': 'Комедия', 'Crime': 'Криминал',
+    'Documentary': 'Документальный', 'Drama': 'Драма', 'Family': 'Семейный',
+    'Fantasy': 'Фэнтези', 'History': 'Исторический', 'Horror': 'Ужасы',
+    'Music': 'Музыка', 'Musical': 'Мюзикл', 'Mystery': 'Детектив',
+    'Romance': 'Мелодрама', 'Sci-Fi': 'Фантастика', 'Science Fiction': 'Фантастика',
+    'Sport': 'Спорт', 'Thriller': 'Триллер', 'War': 'Военный', 'Western': 'Вестерн',
+    'Short': 'Короткометражка', 'Reality': 'Реалити-шоу', 'Talk': 'Ток-шоу',
+    'Film-Noir': 'Нуар', 'Superhero': 'Супергероика', 'Anime': 'Аниме',
+    'Kids': 'Для детей', 'Children': 'Для детей', 'Adventure & Fantasy': 'Приключения'
+  };
+
+  function translateGenre(name) {
+    const value = String(name || '').trim();
+    return GENRE_RU[value] || value;
+  }
+
+  function seasonsFromVideos(videos) {
+    if (!Array.isArray(videos)) return { seasonsCount: null, episodesCount: null };
+    const map = new Map();
+    for (const video of videos) {
+      const season = Number(video && video.season);
+      if (!Number.isInteger(season) || season < 1) continue;
+      map.set(season, (map.get(season) || 0) + 1);
+    }
+    if (!map.size) return { seasonsCount: null, episodesCount: null };
+    return {
+      seasonsCount: map.size,
+      episodesCount: Array.from(map.values()).reduce((sum, count) => sum + count, 0)
+    };
+  }
+
+  function cinemetaToResult(meta, type) {
+    const isSeries = type === 'series';
+    const genres = (Array.isArray(meta.genre) ? meta.genre : []).slice(0, 3).map(translateGenre).filter(Boolean);
+    const runtime = meta.runtime ? Number.parseInt(String(meta.runtime), 10) || null : null;
+    const releaseYear = meta.year
+      ? Number(String(meta.year).slice(0, 4)) || null
+      : (meta.released ? Number(String(meta.released).slice(0, 4)) || null : null);
+    const { seasonsCount, episodesCount } = isSeries ? seasonsFromVideos(meta.videos) : { seasonsCount: null, episodesCount: null };
+    return {
+      title: meta.name,
+      year: releaseYear,
+      releaseYear,
+      author: '',
+      genres,
+      poster: String(meta.poster || '').replace('/small/', '/medium/'),
+      kind: isSeries ? 'series' : 'movie',
+      runtime: isSeries ? null : runtime,
+      seasonsCount,
+      episodesCount,
+      source: 'Cinemeta'
+    };
+  }
+
+  async function cinemetaCatalog(type, query) {
+    const json = await fetchJson(`https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(query)}.json`);
+    return (json.metas || []).slice(0, 6);
+  }
+
+  async function searchCinemeta(query, category) {
+    const types = category === 'movies' ? ['movie'] : category === 'series' ? ['series'] : ['movie', 'series'];
+    const catalogs = await Promise.allSettled(types.map((type) => cinemetaCatalog(type, query)));
+    const entries = [];
+    catalogs.forEach((attempt, index) => {
+      if (attempt.status !== 'fulfilled') return;
+      const type = types[index];
+      attempt.value.forEach((meta) => {
+        if (meta && meta.name && meta.imdb_id) entries.push({ meta, type });
+      });
+    });
+    if (!entries.length) return [];
+    const enriched = await Promise.allSettled(entries.slice(0, 6).map(async (entry) => {
+      const json = await fetchJson(`https://v3-cinemeta.strem.io/meta/${entry.type}/${entry.meta.imdb_id}.json`);
+      return cinemetaToResult(json.meta || entry.meta, entry.type);
+    }));
+    return enriched
+      .filter((attempt) => attempt.status === 'fulfilled')
+      .map((attempt) => attempt.value)
+      .filter((result) => result.title && result.poster)
+      .map((result) => ({
+        ...result,
+        score: Math.max(
+          scoreTitleMatch(result.title, norm(query)),
+          scoreTitleMatch(result.title, translitRu(query))
+        ) + (result.poster ? 1 : 0)
+      }));
+  }
+
+  /* --- Книги: Литрес, Google Books, Open Library, Wikipedia --- */
+
+  async function fetchLitresViaProxies(target) {
+    const attempts = [
+      { url: 'https://proxy.corsfix.com/?' + target, unwrap: false },
+      { url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(target), unwrap: true }
+    ];
+    let lastError = null;
+    for (const attempt of attempts) {
       try {
-        const json = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=10&printType=books`);
-        (json.items || [])
-          .filter((entry) => entry.volumeInfo && entry.volumeInfo.imageLinks && entry.volumeInfo.imageLinks.thumbnail)
-          .forEach((entry) => {
-            const links = entry.volumeInfo.imageLinks;
-            const poster = String(links.medium || links.large || links.thumbnail || links.smallThumbnail || '')
-              .replace(/^http:\/\//i, 'https://')
-              .replace('zoom=1', 'zoom=2')
-              .replace('&edge=curl', '');
-            pushResult({
-              title: entry.volumeInfo.title,
-              year: entry.volumeInfo.publishedDate ? Number(String(entry.volumeInfo.publishedDate).slice(0, 4)) || null : null,
-              author: (entry.volumeInfo.authors && entry.volumeInfo.authors[0]) || '',
-              genres: [],
-              poster,
-              lang: entry.volumeInfo.language || '',
-              score: entry.volumeInfo.language === 'ru' ? 5 : 0
-            });
-          });
-        results.sort((a, b) => (b.score || 0) - (a.score || 0));
-      } catch (e) { /* Google Books недоступен — ищем в Open Library */ }
-
-      if (results.length < 3) {
-        try {
-          const fields = 'title,author_name,first_publish_year,cover_i';
-          const settled = await Promise.allSettled([
-            fetchJson(`https://openlibrary.org/search.json?q=${query}&limit=10&fields=${fields}`),
-            fetchJson(`https://openlibrary.org/search.json?title=${query}&limit=10&fields=${fields}`)
-          ]);
-          const docs = [];
-          const seenDocs = new Set();
-          settled.forEach((attempt) => {
-            if (attempt.status !== 'fulfilled' || !attempt.value.docs) return;
-            attempt.value.docs.forEach((doc) => {
-              if (doc.cover_i && !seenDocs.has(doc.cover_i)) {
-                seenDocs.add(doc.cover_i);
-                docs.push(doc);
-              }
-            });
-          });
-
-          const queryWords = norm(query).split(/\s+/).filter((word) => word.length > 2);
-          docs
-            .map((doc, index) => {
-              const title = doc.title || '';
-              const normTitle = norm(title);
-              let score = 0;
-              if (normTitle === norm(query)) score = 4;
-              else if (queryWords.length && queryWords.every((word) => normTitle.includes(word))) score = 3;
-              else if (normTitle.includes(norm(query))) score = 2;
-              return {
-                title,
-                year: doc.first_publish_year || null,
-                author: (doc.author_name && doc.author_name[0]) || '',
-                genres: [],
-                poster: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`,
-                score,
-                index
-              };
-            })
-            .filter((result) => validCover(result.poster))
-            .sort((a, b) => b.score - a.score || a.index - b.index)
-            .slice(0, 8)
-            .forEach(pushResult);
-        } catch (e) { /* Open Library тоже недоступен */ }
+        const json = await fetchJson(attempt.url, 11000);
+        const payload = attempt.unwrap ? JSON.parse(String(json.contents || '{}')) : json;
+        if (payload && payload.payload) return payload;
+        throw new Error('litres-empty');
+      } catch (e) {
+        lastError = e;
       }
+    }
+    throw lastError || new Error('litres-failed');
+  }
 
+  async function searchLitres(title) {
+    const target = 'https://api.litres.ru/foundation/api/search?q=' + encodeURIComponent(title.trim().slice(0, 120)) + '&types=text_book&limit=8';
+    const data = await fetchLitresViaProxies(target);
+    const rows = (data && data.payload && data.payload.data) || [];
+    const queryNorm = norm(title);
+    return rows
+      .map((row) => {
+        const inst = (row && row.instance) || {};
+        const coverUrl = String(inst.cover_url || '');
+        const symbols = Number(inst.symbols_count) || 0;
+        const pages = symbols > 1000 ? Math.max(1, Math.round(symbols / 1800)) : null;
+        const writtenYear = inst.date_written_at ? Number(String(inst.date_written_at).slice(0, 4)) || null : null;
+        return {
+          title: String(inst.title || ''),
+          year: writtenYear,
+          releaseYear: writtenYear,
+          author: (Array.isArray(inst.persons) ? inst.persons : [])
+            .filter((person) => person && person.role === 'author')
+            .map((person) => person.full_name)[0] || '',
+          genres: [],
+          poster: coverUrl ? `https://static.litres.ru${coverUrl}` : '',
+          pages,
+          kind: null,
+          source: 'Литрес',
+          score: scoreTitleMatch(String(inst.title || ''), queryNorm) + 3
+        };
+      })
+      .filter((result) => result.title && validCover(result.poster));
+  }
+
+  async function searchGoogleBooks(title) {
+    const query = encodeURIComponent(title.trim().slice(0, 120));
+    const json = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=10&printType=books`);
+    const queryNorm = norm(title);
+    return (json.items || [])
+      .filter((entry) => entry.volumeInfo && entry.volumeInfo.imageLinks && entry.volumeInfo.imageLinks.thumbnail)
+      .map((entry) => {
+        const links = entry.volumeInfo.imageLinks;
+        const poster = String(links.medium || links.large || links.thumbnail || links.smallThumbnail || '')
+          .replace(/^http:\/\//i, 'https://')
+          .replace('zoom=1', 'zoom=2')
+          .replace('&edge=curl', '');
+        return {
+          title: entry.volumeInfo.title,
+          year: entry.volumeInfo.publishedDate ? Number(String(entry.volumeInfo.publishedDate).slice(0, 4)) || null : null,
+          releaseYear: entry.volumeInfo.publishedDate ? Number(String(entry.volumeInfo.publishedDate).slice(0, 4)) || null : null,
+          author: (entry.volumeInfo.authors && entry.volumeInfo.authors[0]) || '',
+          genres: [],
+          poster,
+          pages: entry.volumeInfo.pageCount || null,
+          kind: null,
+          source: 'Google Books',
+          score: scoreTitleMatch(entry.volumeInfo.title, queryNorm) + 2 + (entry.volumeInfo.language === 'ru' ? 2 : 0)
+        };
+      })
+      .filter((result) => result.title && validCover(result.poster));
+  }
+
+  async function searchOpenLibrary(title) {
+    const fields = 'title,author_name,first_publish_year,cover_i,number_of_pages_median';
+    const query = encodeURIComponent(title.trim().slice(0, 120));
+    const settled = await Promise.allSettled([
+      fetchJson(`https://openlibrary.org/search.json?q=${query}&limit=10&fields=${fields}`),
+      fetchJson(`https://openlibrary.org/search.json?title=${query}&limit=10&fields=${fields}`)
+    ]);
+    const docs = [];
+    const seenDocs = new Set();
+    for (const attempt of settled) {
+      if (attempt.status !== 'fulfilled' || !attempt.value.docs) continue;
+      for (const doc of attempt.value.docs) {
+        if (doc.cover_i && !seenDocs.has(doc.cover_i)) {
+          seenDocs.add(doc.cover_i);
+          docs.push(doc);
+        }
+      }
+    }
+    const queryNorm = norm(title);
+    return docs
+      .map((doc) => ({
+        title: doc.title || '',
+        year: doc.first_publish_year || null,
+        releaseYear: doc.first_publish_year || null,
+        author: (doc.author_name && doc.author_name[0]) || '',
+        genres: [],
+        poster: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`,
+        pages: doc.number_of_pages_median ? Number(doc.number_of_pages_median) || null : null,
+        kind: null,
+        source: 'Open Library',
+        score: scoreTitleMatch(doc.title || '', queryNorm) + 1
+      }))
+      .filter((result) => result.title && validCover(result.poster));
+  }
+
+  async function searchWikipediaBooks(title) {
+    const query = title.trim().slice(0, 120);
+    const url = 'https://ru.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(query)
+      + '&gsrlimit=8&prop=pageimages&piprop=thumbnail&pithumbsize=400&format=json&origin=*';
+    const data = await fetchJson(url, 9000);
+    const pages = Object.values((data && data.query && data.query.pages) || {});
+    const queryNorm = norm(query);
+    return pages
+      .filter((page) => page && page.thumbnail && page.thumbnail.source)
+      .map((page) => ({
+        title: page.title,
+        year: null,
+        releaseYear: null,
+        author: '',
+        genres: [],
+        poster: page.thumbnail.source,
+        pages: null,
+        kind: null,
+        source: 'Wikipedia',
+        score: scoreTitleMatch(page.title, queryNorm)
+      }))
+      .filter((result) => result.score > 0 && validCover(result.poster));
+  }
+
+  function mergeResults(lists) {
+    const seen = new Map();
+    for (const list of lists) {
+      for (const result of list) {
+        const key = `${norm(result.title)}|${result.kind || ''}`;
+        const previous = seen.get(key);
+        if (!previous || (result.score || 0) > (previous.score || 0)) seen.set(key, result);
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) => (b.score || 0) - (a.score || 0));
+  }
+
+  function uniqueSources(results) {
+    const sources = [];
+    for (const result of results) {
+      String(result.source || '').split('·').forEach((part) => {
+        const value = part.trim();
+        if (value && !sources.includes(value)) sources.push(value);
+      });
+    }
+    return sources.slice(0, 3).join(' · ');
+  }
+
+  async function searchBooks(title) {
+    const attempts = await Promise.allSettled([
+      searchLitres(title),
+      searchGoogleBooks(title),
+      searchOpenLibrary(title),
+      searchWikipediaBooks(title)
+    ]);
+    return mergeResults(attempts
+      .filter((attempt) => attempt.status === 'fulfilled' && Array.isArray(attempt.value))
+      .map((attempt) => attempt.value));
+  }
+
+  async function searchVideoPosters(title, category, kind) {
+    const query = title.trim().slice(0, 120);
+    const attempts = await Promise.allSettled([
+      loadIviGenres().then((genreMap) => searchIvi(query, category, kind, genreMap)),
+      searchCinemeta(query, category)
+    ]);
+    const lists = [];
+    for (const attempt of attempts) {
+      if (attempt.status === 'fulfilled' && Array.isArray(attempt.value)) lists.push(attempt.value);
+    }
+    return mergeResults(lists);
+  }
+
+  async function searchPosters(title, category, kind) {
+    if (category === 'books') {
+      const results = await searchBooks(title);
       if (!results.length) throw new Error('no-book-results');
-      const top = results.slice(0, 8).map(({ score, index, lang, ...rest }) => rest);
-      return { results: top, source: top.some((result) => result.poster.includes('books.google')) ? 'Google Books' : 'Open Library' };
+      return { results: results.slice(0, 8), source: uniqueSources(results) };
     }
+    const results = await searchVideoPosters(title, category, kind);
+    if (!results.length) throw new Error('no-results');
+    return { results: results.slice(0, 10), source: uniqueSources(results) };
+  }
 
-    if (category === 'anime') {
-      try {
-        const json = await fetchJson(`https://api.jikan.moe/v4/anime?q=${query}&limit=8`);
-        const results = (json.data || [])
-          .filter((entry) => entry.images && entry.images.jpg && entry.images.jpg.image_url)
-          .slice(0, 8)
-          .map((entry) => ({
-            title: entry.title_english || entry.title,
-            year: entry.year || (entry.aired && entry.aired.prop && entry.aired.prop.from && entry.aired.prop.from.year) || null,
-            author: '',
-            genres: (entry.genres || []).slice(0, 3).map((genre) => genre.name),
-            poster: entry.images.jpg.image_url
-          }));
-        if (results.length) return { results, source: 'MyAnimeList' };
-      } catch (e) { /* Jikan может быть недоступен — ищем через Cinemeta */ }
-      const fallback = await fetchJson(`https://v3-cinemeta.strem.io/catalog/series/top/search=${query}.json`);
-      return { results: cinemetaToResults(fallback), source: 'Cinemeta' };
+  function resultMetaLine(result) {
+    const parts = [];
+    if (result.year) parts.push(result.year);
+    if (result.kind && KIND_LABELS[result.kind]) parts.push(KIND_LABELS[result.kind]);
+    if (result.runtime && result.kind !== 'series') parts.push(formatRuntime(result.runtime));
+    if (result.kind === 'series' && result.seasonsCount) {
+      parts.push(`${result.seasonsCount} ${plural(result.seasonsCount, 'сезон', 'сезона', 'сезонов')}`);
     }
-
-    const type = category === 'series' ? 'series' : 'movie';
-    const json = await fetchJson(`https://v3-cinemeta.strem.io/catalog/${type}/top/search=${query}.json`);
-    return { results: cinemetaToResults(json), source: 'Cinemeta' };
+    if (result.episodesCount) {
+      parts.push(`${result.episodesCount} ${plural(result.episodesCount, 'серия', 'серии', 'серий')}`);
+    }
+    if (result.pages) parts.push(`${result.pages} стр.`);
+    if (Array.isArray(result.genres) && result.genres[0]) parts.push(result.genres[0]);
+    return parts.filter(Boolean).join(' · ');
   }
 
   function posterBoxElements() {
@@ -2202,6 +2995,7 @@
       return;
     }
     const category = form.querySelector('[name="category"]')?.value || 'movies';
+    const kind = formKindOf(form);
     const elements = posterBoxElements();
     if (!elements) return;
 
@@ -2212,7 +3006,7 @@
 
     let search;
     try {
-      search = await searchPosters(title, category);
+      search = await searchPosters(title, category, kind);
     } catch (e) {
       if (!document.contains(elements.box)) return;
       elements.results.innerHTML = /no-book-results/.test(String(e))
@@ -2223,41 +3017,73 @@
     if (!document.contains(elements.box)) return;
 
     const results = search.results || [];
-    const sourceNote = search.source || 'Cinemeta';
+    const sourceNote = search.source || '';
 
     if (!results.length) {
       elements.results.innerHTML = '<div class="poster-state">Ничего не нашлось. Попробуйте уточнить название или добавьте фото вручную.</div>';
       return;
     }
 
-    elements.title.textContent = `Подбор по названию · ${sourceNote}`;
+    elements.title.textContent = sourceNote ? `Подбор по названию · ${sourceNote}` : 'Подбор по названию';
     elements.results.innerHTML = results.map((result) => `
-      <button type="button" class="poster-result" data-action="pick-poster" data-poster="${escapeAttr(result.poster)}" data-author="${escapeAttr(result.author || '')}">
+      <button type="button" class="poster-result" data-action="pick-poster" data-result="${escapeAttr(JSON.stringify(result))}">
         <span class="poster-thumb"><img src="${escapeAttr(result.poster)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
         <span class="poster-main">
           <span class="poster-name">${escapeHtml(truncate(result.title, 60))}</span>
-          <span class="poster-meta">${escapeHtml([result.year || '', result.genres[0] || ''].filter(Boolean).join(' · ') || sourceNote)}</span>
+          <span class="poster-meta">${escapeHtml(resultMetaLine(result) || sourceNote)}</span>
         </span>
       </button>`).join('');
   }
 
+  function fillFormFromResult(form, result, category) {
+    const setIfEmpty = (name, value) => {
+      if (value === null || value === undefined || value === '') return;
+      const input = form.querySelector(`[name="${name}"]`);
+      if (!input || String(input.value).trim()) return;
+      input.value = String(value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    if (result.author) setIfEmpty('author', result.author);
+    if (Array.isArray(result.genres) && result.genres.length) {
+      setIfEmpty('genres', result.genres.filter(Boolean).join(', '));
+    }
+    if (result.releaseYear) setIfEmpty('releaseYear', result.releaseYear);
+    const kind = formKindOf(form);
+    const isBooks = category === 'books';
+    const isSeries = kind === 'series';
+    if (!isSeries && !isBooks && result.runtime) setIfEmpty('runtime', result.runtime);
+    if (isSeries) {
+      if (result.seasonsCount) setIfEmpty('seasonsCount', result.seasonsCount);
+      if (result.episodesCount) setIfEmpty('episodesCount', result.episodesCount);
+    }
+    if (isBooks && result.pages) setIfEmpty('pages', result.pages);
+  }
+
   function pickPoster(button) {
-    const coverInput = $('#form-cover');
-    if (!coverInput) return;
-    const poster = String(button.dataset.poster || '');
+    const form = $('#item-form');
+    if (!form) return;
+    let result = {};
+    try {
+      result = JSON.parse(button.dataset.result || '{}');
+    } catch (e) {
+      result = {};
+    }
+    const poster = String(result.poster || button.dataset.poster || '');
     if (!poster || !validCover(poster)) {
       showToast('Не удалось получить обложку');
       return;
     }
-    coverInput.value = poster;
-    coverInput.dispatchEvent(new Event('input', { bubbles: true }));
-    syncCoverPreview();
-    if (button.dataset.author) {
-      const authorInput = $('#form-author');
-      if (authorInput && !authorInput.value) authorInput.value = button.dataset.author;
+    const category = form.querySelector('[name="category"]')?.value || 'movies';
+    if (result.kind && supportsKind(category)) setFormKind(result.kind);
+    const coverInput = $('#form-cover');
+    if (coverInput) {
+      coverInput.value = poster;
+      coverInput.dispatchEvent(new Event('input', { bubbles: true }));
+      syncCoverPreview();
     }
+    fillFormFromResult(form, result, category);
     closePosterResults();
-    showToast('Обложка найдена');
+    showToast('Обложка и данные заполнены');
   }
 
   /* ============================================================

@@ -31,6 +31,8 @@
   --cat-movies-soft: rgba(94, 92, 230, 0.12);
   --cat-series: #a855d8;
   --cat-series-soft: rgba(168, 85, 216, 0.12);
+  --cat-cartoons: #0d9488;
+  --cat-cartoons-soft: rgba(13, 148, 136, 0.12);
   --cat-anime: #f43f5e;
   --cat-anime-soft: rgba(244, 63, 94, 0.11);
   --cat-books: #e8860a;
@@ -67,6 +69,8 @@
   --cat-movies-soft: rgba(139, 137, 255, 0.16);
   --cat-series: #c77af0;
   --cat-series-soft: rgba(199, 122, 240, 0.16);
+  --cat-cartoons: #2dd4bf;
+  --cat-cartoons-soft: rgba(45, 212, 191, 0.16);
   --cat-anime: #ff6482;
   --cat-anime-soft: rgba(255, 100, 130, 0.15);
   --cat-books: #ffb340;
@@ -78,6 +82,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   font-family: var(--font);
   font-size: 15px;
   line-height: 1.45;
@@ -88,11 +93,12 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
 }
 body.modal-open { overflow: hidden; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; padding: 0; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
 a { color: var(--accent); text-decoration: none; }
 h1, h2, h3, h4, p { margin: 0; }
 img { max-width: 100%; display: block; }
@@ -133,7 +139,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .muted { color: var(--text-3); }
 
 /* ---------- Каркас ---------- */
-.app { min-height: 100vh; }
+.app { min-height: 100vh; min-height: 100dvh; }
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -148,7 +154,7 @@ button:focus:not(:focus-visible) { outline: none; }
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   backdrop-filter: blur(28px) saturate(180%);
 }
-.main { margin-left: 252px; min-height: 100vh; }
+.main { margin-left: 252px; min-height: 100vh; min-height: 100dvh; }
 .page {
   width: 100%;
   max-width: 1160px;
@@ -229,6 +235,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .nav-item.active .nav-icon-neutral { color: var(--text); }
 .nav-icon-movies { color: var(--cat-movies); background: var(--cat-movies-soft); }
 .nav-icon-series { color: var(--cat-series); background: var(--cat-series-soft); }
+.nav-icon-cartoons { color: var(--cat-cartoons); background: var(--cat-cartoons-soft); }
 .nav-icon-anime { color: var(--cat-anime); background: var(--cat-anime-soft); }
 .nav-icon-books { color: var(--cat-books); background: var(--cat-books-soft); }
 .nav-label { flex: 1; min-width: 0; }
@@ -325,6 +332,7 @@ button:focus:not(:focus-visible) { outline: none; }
 
 .tint-movies { --cat-color: var(--cat-movies); --cat-soft: var(--cat-movies-soft); }
 .tint-series { --cat-color: var(--cat-series); --cat-soft: var(--cat-series-soft); }
+.tint-cartoons { --cat-color: var(--cat-cartoons); --cat-soft: var(--cat-cartoons-soft); }
 .tint-anime { --cat-color: var(--cat-anime); --cat-soft: var(--cat-anime-soft); }
 .tint-books { --cat-color: var(--cat-books); --cat-soft: var(--cat-books-soft); }
 .tint-overview { --cat-color: var(--accent); --cat-soft: var(--accent-soft); }
@@ -668,6 +676,10 @@ button:focus:not(:focus-visible) { outline: none; }
   font-variant-numeric: tabular-nums;
 }
 .segmented button.active .seg-count { color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Подразделы «Фильмы/Сериалы» ---------- */
+.kind-tabs { width: fit-content; max-width: 100%; margin-bottom: 16px; }
+.kind-tabs button { min-width: 96px; }
 .seg-short { display: none; }
 @media (max-width: 560px) {
   .seg-full { display: none; }
@@ -1353,6 +1365,84 @@ button:focus:not(:focus-visible) { outline: none; }
 .input-year::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .input-year { -moz-appearance: textfield; }
 
+/* ---------- Тип (фильм/сериал) в форме ---------- */
+.only-kind .segmented { width: 100%; }
+.only-kind .segmented button { flex: 1; justify-content: center; height: 36px; }
+
+/* ---------- Длительность, сезоны, страницы ---------- */
+.form-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.form-facts .field { margin: 0; }
+.form-facts .only-pages { grid-column: span 2; }
+
+.season-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.season-rows { display: flex; flex-direction: column; gap: 8px; }
+.season-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.season-row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.season-select { width: 128px; flex: none; }
+.season-remove {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  background: var(--surface-2);
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.season-remove:hover { color: var(--danger); background: var(--danger-soft); }
+.season-remove .icon { width: 13px; height: 13px; }
+
+/* ---------- Оценки сезонов в карточке ---------- */
+.season-view { margin-top: 18px; padding: 14px 16px; border-radius: 15px; background: var(--surface-2); }
+.season-view .fact-label { margin-bottom: 2px; }
+.season-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.season-pill b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--amber);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.season-pill b .icon { width: 11px; height: 11px; fill: currentColor; stroke: currentColor; }
+
 .form-extra { padding-top: 14px; border-top: 1px solid var(--border); }
 .form-extra summary {
   display: flex;
@@ -1662,6 +1752,7 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 
 @media (max-width: 940px) {
+  body { background-attachment: scroll; }
   .sidebar { display: none; }
   .main { margin-left: 0; }
   .mobile-bar {
@@ -1672,7 +1763,7 @@ button:focus:not(:focus-visible) { outline: none; }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 16px;
+    padding: calc(9px + env(safe-area-inset-top)) 16px 9px;
     background: var(--bar);
     border-bottom: 1px solid var(--border);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -1685,13 +1776,26 @@ button:focus:not(:focus-visible) { outline: none; }
     bottom: 0;
     z-index: 40;
     display: flex;
-    padding: 6px 6px calc(5px + env(safe-area-inset-bottom));
+    padding: 6px 4px calc(5px + env(safe-area-inset-bottom));
     background: var(--bar);
     border-top: 1px solid var(--border);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     backdrop-filter: blur(24px) saturate(180%);
   }
+  .bottom-nav-item {
+    padding: 5px 0 3px;
+    min-width: 0;
+  }
+  .bottom-nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .page { padding: 22px 16px calc(96px + env(safe-area-inset-bottom)); }
+  /* iOS: поля 16px не дают Safari автозумить страницу */
+  .input, .textarea, .select, .search-field input { font-size: 16px; }
+  .modal-body { -webkit-overflow-scrolling: touch; }
   .page-head { align-items: flex-start; margin-bottom: 21px; }
   .page-title { font-size: 29px; }
   .page-title-icon { width: 44px; height: 44px; border-radius: 13px; }
@@ -1739,7 +1843,10 @@ button:focus:not(:focus-visible) { outline: none; }
   .modal-body { padding: 16px 18px 20px; }
   .field-row { grid-template-columns: 1fr; gap: 16px; }
   .field-row-wide { grid-template-columns: 1fr; }
-  .date-row { grid-template-columns: minmax(0, 1fr) 92px; }
+  .date-row { grid-template-columns: minmax(0, 1fr) 96px; }
+  .kind-tabs { width: 100%; }
+  .kind-tabs button { flex: 1; justify-content: center; }
+  .form-facts { gap: 10px 12px; }
   .list-date { display: none; }
   .list-rating { width: 38px; }
 }
@@ -1779,6 +1886,9 @@ button:focus:not(:focus-visible) { outline: none; }
   .list-heart { margin-left: auto; }
   .detail-facts { gap: 14px; }
   .rating-dot span { font-size: 10px; }
+  .season-row { flex-wrap: wrap; }
+  .season-select { width: 118px; }
+  .form-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 370px) {
